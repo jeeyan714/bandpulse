@@ -7,6 +7,9 @@ coverage/
 *.log
 *.tsbuildinfo
 
+# Local build/install artifacts
+*.apk
+
 # Agent/IDE tooling and Python caches (not part of the app)
 .agents/
 .qodo/

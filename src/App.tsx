@@ -14,6 +14,11 @@ import { ClientStage } from './ui/ClientStage';
 import { SetlistEditor } from './ui/SetlistEditor';
 import { buildJoinUrl, isLocalhostUrl } from './ui/qr';
 import { isRelayUsable } from './ui/relay';
+import {
+  ensureNativeRelay,
+  isNativeHost,
+  type RelayStatus,
+} from './native/lan-relay';
 
 type View = 'home' | 'host' | 'client' | 'editor';
 
@@ -27,11 +32,18 @@ export interface SessionConfig {
 }
 
 export function App() {
-  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const loaded = loadSettings();
+    // The Android shell embeds the relay, so LAN hosting is the sensible default.
+    return isNativeHost()
+      ? { ...loaded, transport: 'lan', relayUrl: 'ws://localhost:8787' }
+      : loaded;
+  });
   const [setlists, setSetlists] = useState<Setlist[]>(() => loadSetlists());
   const [view, setView] = useState<View>('home');
   const [hostConfig, setHostConfig] = useState<SessionConfig | null>(null);
   const [lanOrigin, setLanOrigin] = useState('');
+  const [nativeRelay, setNativeRelay] = useState<RelayStatus | null>(null);
   const [joinConfig, setJoinConfig] = useState<SessionConfig | null>(null);
   const [audioReady, setAudioReady] = useState(false);
   const playerRef = useRef<ClickPlayer | null>(null);
@@ -47,6 +59,17 @@ export function App() {
     player.setVolume(settings.volume);
     player.setSound(settings.clickSound);
   }, [settings, player]);
+
+  useEffect(() => {
+    if (!isNativeHost()) return;
+    let cancelled = false;
+    void ensureNativeRelay().then((status) => {
+      if (!cancelled) setNativeRelay(status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = settings.reducedMotion ? 'true' : 'false';
@@ -161,6 +184,8 @@ export function App() {
           prefillCode={prefillCode}
           prefillTransport={prefillTransport}
           prefillRelay={params.get('relay') ?? ''}
+          nativeRelay={nativeRelay}
+          nativeApp={isNativeHost()}
           onHost={launchHost}
           onJoin={launchJoin}
           onEditSetlists={() => setView('editor')}

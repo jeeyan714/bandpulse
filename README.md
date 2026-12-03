@@ -78,18 +78,44 @@ If the phone has several interfaces, force the hotspot address with
 `HOST_IP=192.168.43.1 npm run host`. iOS cannot run a listening relay this way — use a
 laptop on the hotspot, or the Capacitor shell with a native plugin.
 
-### Capacitor Android shell (optional)
+### Android app (embedded relay)
+
+The `android/` project wraps the same web build and embeds the relay, so the phone hosts
+with no Termux and no laptop. `LanRelayPlugin` starts NanoHTTPD + NanoWSD on port 8787,
+serves the built app from `assets/public`, and speaks the same room protocol as
+`server/index.mjs`.
+
+Build requirements: JDK 21+ and the Android SDK with `compileSdk 37`. Android Studio is
+the easiest path; from a terminal:
 
 ```bash
-npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap add android
-npm run build
-npx cap sync android
-npx cap open android
+npm run cap:sync
+cd android
+./gradlew assembleDebug   # Windows: gradlew.bat assembleDebug
+# APK: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`capacitor.config.ts` is included. The web/PWA build already works offline; Capacitor
-adds a native shell, not a different timing model.
+Or open the project in Android Studio with `npm run cap:open` and press Run. The debug APK
+can be copied to the phone and sideloaded (allow installs from unknown sources). It is
+debug-signed, which is fine for bandmates testing; publish with a release keystore later.
+A successful local build leaves the APK at `BandPulse-debug.apk` (and in
+`android/app/build/outputs/apk/debug/`).
+
+On launch the app:
+
+- defaults to **Hotspot / LAN** with relay `ws://localhost:8787`;
+- starts the embedded relay automatically (Home shows the phone's LAN URL);
+- lets bandmates open that URL or scan the room QR;
+- can scan QR codes with the live camera, because the Capacitor WebView origin is
+  `http://localhost`, a secure context. `CAMERA` permission is declared in the manifest.
+
+`npm run test:native` compiles `LanRelayServer` with `javac` and runs the real relay
+protocol against `dist/` on the JVM — no Android SDK needed. The Gradle build is the only
+step that requires the SDK.
+
+Known limit: the relay runs inside the app process, so the host app must stay in the
+foreground until a foreground service is added. iOS needs its own Capacitor project and
+native relay plugin.
 
 ### Deploying to Vercel (and what offline means)
 
@@ -154,6 +180,9 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
 - **Phone host launcher.** `npm run host` builds if needed, serves `dist/` and the relay
   from one process, discovers LAN addresses, and prints a terminal QR for each one;
   `scripts/termux-host.sh` adds the Termux wake lock and dependency install.
+- **Embedded Android host.** The Capacitor app's `LanRelayPlugin` starts the same relay
+  in-process, serves the app from `assets/public`, defaults to LAN hosting, and reports
+  the phone's LAN address to the UI.
 
 ### Setlist and transition state machine
 
@@ -208,9 +237,16 @@ src/
     broadcast-transport.ts  Same-device tabs (zero setup demo/tests)
     websocket-transport.ts  LAN relay client with reconnect
   ui/                    Home, HostStage, ClientStage, SetlistEditor
+  native/lan-relay.ts    Capacitor bridge + status for the embedded relay
+android/app/src/main/java/com/bandpulse/app/
+  MainActivity.java      Registers LanRelayPlugin
+  LanRelayPlugin.java    Starts/stops the embedded server, reports LAN addresses
+  relay/LanRelayServer.java  In-process static server + WebSocket room relay
+  relay/AndroidAssetSource.java  Serves assets/public from the APK
 server/index.mjs         HTTP static server + star WebSocket relay
 scripts/host.mjs         LAN/phone launcher with QR codes for each LAN URL
 scripts/termux-host.sh   Phone-only host for Android/Termux
+scripts/native-relay-smoke.mjs  JVM test for the embedded relay
 tests/                   Pure timing, state machine, scheduler, clock, E2E sync
 ```
 
@@ -286,6 +322,7 @@ npm run build
 npm run test:relay    # spawns the real relay; checks handshake/routing/disconnect
 npm run test:ui       # Edge/Chrome E2E for host/client + theme + tone
 npm run test:offline  # browser offline-mode PWA + same-device sync test
+npm run test:native   # JVM test of the embedded Android relay (needs javac)
 npm run host          # build if needed, serve + relay, print LAN QR codes
 ```
 
@@ -320,18 +357,23 @@ smoke PASS, browser E2E PASS on **both** the same-device channel and the real LA
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
 scanner overlay opened with camera/photo fallback, `npm run host` started the relay and
-printed a terminal QR for each LAN address, and a full offline reload + host/client sync
-PASS with the network disabled at the browser level.
+printed a terminal QR for each LAN address, `npm run test:native` served `dist/` and
+passed the full host/client handshake on the JVM, a debug APK built successfully against
+compileSdk 37 with `LanRelayPlugin` + `LanRelayServer` in the dex, and a full offline
+reload + host/client sync PASS with the network disabled at the browser level. The APK
+was build-verified and statically inspected; it has not been run on a physical phone in
+this environment.
 
 ---
 
 ## Known limits
 
 - **Phone-only hosting:** a browser tab cannot open a listening socket. Android can host
-  today with Termux (`bash scripts/termux-host.sh`), which runs the same relay on the
-  phone. iOS and a one-tap Android experience still need a native Capacitor
-  WebSocket-server plugin; the transport interface is isolated so it can be dropped in
-  without touching the timing or setlist core.
+  today either with the Capacitor app (embedded relay, one-tap) or with Termux
+  (`bash scripts/termux-host.sh`). The Android relay runs in the app process, so keep
+  the app foregrounded until a foreground service is added. iOS still needs its own
+  Capacitor project and native plugin; the transport interface is isolated so the
+  timing and setlist core stays unchanged.
 - **Vercel cannot host the relay**, and an HTTPS Vercel page cannot open a plain `ws://`
   LAN socket. For offline multi-device rooms, use the relay-served LAN URL (the app now
   warns instead of silently failing); a trusted `wss://` relay is the alternative.

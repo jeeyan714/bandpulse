@@ -5,6 +5,7 @@ import { defaultRelayUrl } from '../transport/websocket-transport';
 import { isHttpsPage, relayUrlProblem } from './relay';
 import { parsePairingPayload } from './qr';
 import { QrScanner } from './QrScanner';
+import type { RelayStatus } from '../native/lan-relay';
 import {
   ChevronIcon,
   CopyIcon,
@@ -41,6 +42,8 @@ interface Props {
   prefillCode: string;
   prefillTransport: 'local' | 'lan';
   prefillRelay: string;
+  nativeRelay: RelayStatus | null;
+  nativeApp: boolean;
   onHost: (launch: HostLaunch) => void;
   onJoin: (launch: JoinLaunch) => void;
   onEditSetlists: () => void;
@@ -56,6 +59,8 @@ export function HomeScreen({
   prefillCode,
   prefillTransport,
   prefillRelay,
+  nativeRelay,
+  nativeApp,
   onHost,
   onJoin,
   onEditSetlists,
@@ -304,6 +309,8 @@ export function HomeScreen({
                   relayUrl={relayUrl}
                   onRelayUrl={setRelayUrl}
                   httpsPage={httpsPage}
+                  nativeRelay={nativeRelay}
+                  nativeApp={nativeApp}
                 />
 
                 {error && <p className="form-error">{error}</p>}
@@ -378,6 +385,8 @@ export function HomeScreen({
                   relayUrl={relayUrl}
                   onRelayUrl={setRelayUrl}
                   httpsPage={httpsPage}
+                  nativeRelay={nativeRelay}
+                  nativeApp={nativeApp}
                   compact
                 />
 
@@ -460,6 +469,8 @@ function TransportPicker({
   onRelayUrl,
   compact = false,
   httpsPage,
+  nativeRelay,
+  nativeApp,
 }: {
   value: 'local' | 'lan';
   onChange: (value: 'local' | 'lan') => void;
@@ -467,6 +478,8 @@ function TransportPicker({
   onRelayUrl: (value: string) => void;
   compact?: boolean;
   httpsPage: boolean;
+  nativeRelay?: RelayStatus | null;
+  nativeApp?: boolean;
 }) {
   const problem = value === 'lan' ? relayUrlProblem(relayUrl) : null;
   return (
@@ -498,6 +511,25 @@ function TransportPicker({
             </p>
           ) : problem ? (
             <p className="field-help warn">{problem}</p>
+          ) : nativeRelay?.running ? (
+            <p className="field-help">
+              Embedded relay is running on port {nativeRelay.port}
+              {nativeRelay.addresses[0] ? (
+                <>
+                  {' '}
+                  — bandmates open{' '}
+                  <code>
+                    http://{nativeRelay.addresses[0]}:{nativeRelay.port}
+                  </code>
+                </>
+              ) : (
+                ' — turn on the hotspot to get a LAN address.'
+              )}
+            </p>
+          ) : nativeApp ? (
+            <p className="field-help">
+              Starting the embedded relay… If this persists, reinstall the app build.
+            </p>
           ) : (
             <p className="field-help">
               Run <code>npm run host</code> on the hotspot device (laptop, or phone via{' '}

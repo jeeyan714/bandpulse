@@ -41,16 +41,26 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
+const IGNORED_INTERFACE = /^(tun|ppp|rmnet|utun|ipsec|docker|veth|virbr|vEthernet|VMware|VirtualBox)/i;
+
+function addressScore(ip) {
+  if (ip.startsWith('192.168.')) return 40;
+  if (ip.startsWith('10.')) return 30;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return 20;
+  return 10;
+}
+
 function lanAddresses() {
   const addresses = new Set();
-  for (const entries of Object.values(os.networkInterfaces())) {
+  for (const [name, entries] of Object.entries(os.networkInterfaces())) {
+    if (IGNORED_INTERFACE.test(name)) continue;
     for (const entry of entries ?? []) {
       if (entry.family !== 'IPv4' || entry.internal) continue;
       if (entry.address.startsWith('169.254.')) continue;
       addresses.add(entry.address);
     }
   }
-  return [...addresses];
+  return [...addresses].sort((a, b) => addressScore(b) - addressScore(a));
 }
 
 function getRoom(code) {

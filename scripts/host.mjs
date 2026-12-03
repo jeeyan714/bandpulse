@@ -19,27 +19,29 @@ const PORT = Number(process.env.PORT ?? 8787);
 const FORCE_BUILD = process.argv.includes('--build');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
-function isPrivate(ip) {
-  return (
-    ip.startsWith('10.') ||
-    ip.startsWith('192.168.') ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(ip)
-  );
+const IGNORED_INTERFACE = /^(tun|ppp|rmnet|utun|ipsec|docker|veth|virbr|vEthernet|VMware|VirtualBox)/i;
+
+function addressScore(ip) {
+  if (ip.startsWith('192.168.')) return 40;
+  if (ip.startsWith('10.')) return 30;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return 20;
+  return 10;
 }
 
 /** Public IPv4 addresses the band can actually reach on the hotspot/LAN. */
 function lanAddresses() {
   if (process.env.HOST_IP) return [process.env.HOST_IP];
   const found = new Set();
-  for (const entries of Object.values(os.networkInterfaces())) {
+  for (const [name, entries] of Object.entries(os.networkInterfaces())) {
+    if (IGNORED_INTERFACE.test(name)) continue;
     for (const entry of entries ?? []) {
       if (entry.family !== 'IPv4' || entry.internal) continue;
       if (entry.address.startsWith('169.254.')) continue;
       found.add(entry.address);
     }
   }
-  // Prefer private LAN ranges over VPN / virtual adapters.
-  return [...found].sort((a, b) => Number(isPrivate(b)) - Number(isPrivate(a)));
+  // Prefer 192.168.x hotspot/Wi-Fi addresses over VPN or virtual adapters.
+  return [...found].sort((a, b) => addressScore(b) - addressScore(a));
 }
 
 function run(command, args, label) {
