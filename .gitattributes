@@ -1,0 +1,10 @@
+* text=auto
+
+# Shell scripts must keep LF so they run under Termux/Linux.
+*.sh text eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.woff binary
+*.woff2 binary

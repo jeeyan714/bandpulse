@@ -1,0 +1,232 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ClickPlayer } from './core/audio/click-player';
+import { makeRoomCode } from './core/sync/protocol';
+import {
+  loadSetlists,
+  loadSettings,
+  saveSetlists,
+  saveSettings,
+} from './core/storage';
+import type { AppSettings, Setlist } from './core/types';
+import { HomeScreen, type HostLaunch, type JoinLaunch } from './ui/HomeScreen';
+import { HostStage } from './ui/HostStage';
+import { ClientStage } from './ui/ClientStage';
+import { SetlistEditor } from './ui/SetlistEditor';
+import { buildJoinUrl, isLocalhostUrl } from './ui/qr';
+import { isRelayUsable } from './ui/relay';
+
+type View = 'home' | 'host' | 'client' | 'editor';
+
+export interface SessionConfig {
+  roomCode: string;
+  transport: 'local' | 'lan';
+  relayUrl: string;
+  hostName: string;
+  name: string;
+  setlistId: string | null;
+}
+
+export function App() {
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [setlists, setSetlists] = useState<Setlist[]>(() => loadSetlists());
+  const [view, setView] = useState<View>('home');
+  const [hostConfig, setHostConfig] = useState<SessionConfig | null>(null);
+  const [lanOrigin, setLanOrigin] = useState('');
+  const [joinConfig, setJoinConfig] = useState<SessionConfig | null>(null);
+  const [audioReady, setAudioReady] = useState(false);
+  const playerRef = useRef<ClickPlayer | null>(null);
+  if (!playerRef.current) playerRef.current = new ClickPlayer();
+  const player = playerRef.current;
+
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const prefillCode = (params.get('join') ?? '').toUpperCase();
+  const prefillTransport = params.get('transport') === 'lan' ? 'lan' : 'local';
+
+  useEffect(() => {
+    saveSettings(settings);
+    player.setVolume(settings.volume);
+    player.setSound(settings.clickSound);
+  }, [settings, player]);
+
+  useEffect(() => {
+    document.documentElement.dataset.reducedMotion = settings.reducedMotion ? 'true' : 'false';
+  }, [settings.reducedMotion]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    meta?.setAttribute('content', settings.theme === 'light' ? '#f2f3ec' : '#05070c');
+  }, [settings.theme]);
+
+  const toggleTheme = useCallback(() => {
+    setSettings((current) => ({
+      ...current,
+      theme: current.theme === 'dark' ? 'light' : 'dark',
+    }));
+  }, []);
+
+  const enableAudio = useCallback(async (): Promise<boolean> => {
+    const ok = await player.init();
+    player.setVolume(settings.volume);
+    setAudioReady(ok);
+    return ok;
+  }, [player, settings.volume]);
+
+  const updateSetlists = useCallback((next: Setlist[]) => {
+    setSetlists(next);
+    saveSetlists(next);
+  }, []);
+
+  const launchHost = (launch: HostLaunch) => {
+    const roomCode = launch.roomCode || makeRoomCode(4);
+    void enableAudio();
+    setHostConfig({
+      roomCode,
+      transport: launch.transport,
+      relayUrl: launch.relayUrl,
+      hostName: launch.hostName,
+      name: launch.hostName,
+      setlistId: launch.setlistId,
+    });
+    setView('host');
+  };
+
+  const launchJoin = async (launch: JoinLaunch) => {
+    await enableAudio();
+    setJoinConfig({
+      roomCode: launch.roomCode,
+      transport: launch.transport,
+      relayUrl: launch.relayUrl,
+      hostName: '',
+      name: launch.name,
+      setlistId: null,
+    });
+    setView('client');
+  };
+
+  const hostSetlist = hostConfig?.setlistId
+    ? setlists.find((s) => s.id === hostConfig.setlistId)
+    : null;
+
+  // Setlist shortcuts have no room form, so fall back to the zero-setup local
+  // channel if the remembered LAN relay is missing or blocked.
+  const shortcutTransport: 'local' | 'lan' =
+    settings.transport === 'lan' && isRelayUsable(settings.relayUrl) ? 'lan' : 'local';
+
+  // Termux/dev often opens the host page on localhost; ask the relay which LAN
+  // address it is bound to so the shared QR/link is reachable from phones.
+  useEffect(() => {
+    setLanOrigin('');
+    if (!hostConfig || hostConfig.transport !== 'lan') return;
+    if (!isLocalhostUrl(window.location.href)) return;
+    const relayBase = (hostConfig.relayUrl || '').replace(/^ws/, 'http').replace(/\/$/, '');
+    if (!relayBase) return;
+    let cancelled = false;
+    fetch(`${relayBase}/api/health`, { signal: AbortSignal.timeout(4_000) })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { addresses?: string[] } | null) => {
+        if (cancelled) return;
+        const address = data?.addresses?.find((ip) => !ip.startsWith('169.254.'));
+        if (!address) return;
+        const base = new URL(relayBase);
+        base.hostname = address;
+        setLanOrigin(base.toString());
+      })
+      .catch(() => {
+        // The host can still enter the LAN relay address manually.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hostConfig]);
+
+  const shareConfig: SessionConfig | null = hostConfig
+    ? lanOrigin
+      ? { ...hostConfig, relayUrl: lanOrigin.replace(/^http/, 'ws').replace(/\/$/, '') }
+      : hostConfig
+    : null;
+  const clientUrl = shareConfig
+    ? buildJoinUrl(lanOrigin || window.location.href, shareConfig)
+    : '';
+
+  return (
+    <div className="app-shell">
+      {view === 'home' && (
+        <HomeScreen
+          settings={settings}
+          onSettings={setSettings}
+          setlists={setlists}
+          audioReady={audioReady}
+          onEnableAudio={enableAudio}
+          prefillCode={prefillCode}
+          prefillTransport={prefillTransport}
+          prefillRelay={params.get('relay') ?? ''}
+          onHost={launchHost}
+          onJoin={launchJoin}
+          onEditSetlists={() => setView('editor')}
+          onHostSetlist={(setlistId) =>
+            launchHost({
+              roomCode: makeRoomCode(4),
+              transport: shortcutTransport,
+              relayUrl: settings.relayUrl,
+              hostName: settings.hostName,
+              setlistId,
+            })
+          }
+        />
+      )}
+
+      {view === 'host' && hostConfig && (
+        <HostStage
+          key={`${hostConfig.roomCode}-${hostConfig.setlistId ?? 'free'}`}
+          config={hostConfig}
+          setlist={hostSetlist ?? null}
+          player={player}
+          audioReady={audioReady}
+          onEnableAudio={enableAudio}
+          onExit={() => setView('home')}
+          clientUrl={clientUrl}
+          volume={settings.volume}
+          onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
+          clickSound={settings.clickSound}
+          onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
+          theme={settings.theme}
+          onToggleTheme={toggleTheme}
+        />
+      )}
+
+      {view === 'client' && joinConfig && (
+        <ClientStage
+          config={joinConfig}
+          player={player}
+          audioReady={audioReady}
+          onEnableAudio={enableAudio}
+          onExit={() => setView('home')}
+          clickSound={settings.clickSound}
+          onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
+          volume={settings.volume}
+          onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
+          theme={settings.theme}
+          onToggleTheme={toggleTheme}
+        />
+      )}
+
+      {view === 'editor' && (
+        <SetlistEditor
+          setlists={setlists}
+          onChange={updateSetlists}
+          onExit={() => setView('home')}
+          onHost={(setlistId) => {
+            launchHost({
+              roomCode: makeRoomCode(4),
+              transport: shortcutTransport,
+              relayUrl: settings.relayUrl,
+              hostName: settings.hostName,
+              setlistId,
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}

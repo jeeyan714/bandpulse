@@ -1,0 +1,147 @@
+import type { RoomSnapshot } from '../types';
+import { clickKindForTick, countInTicks, tickAt, tickDurationMs, tickTime } from '../timing';
+import type { ClickPlayer } from './click-player';
+
+/** How far ahead clicks are queued on the Web Audio clock. */
+export const LOOKAHEAD_MS = 140;
+/** Scheduler wake-up cadence. Not the click timing source! */
+export const SCHEDULER_INTERVAL_MS = 25;
+
+export interface MetronomeEngineOptions {
+  player: ClickPlayer;
+  /** Returns host-clock time: performance.now() on host, offset-adjusted on clients. */
+  hostNow: () => number;
+}
+
+/**
+ * Drives click scheduling from an immutable RoomSnapshot. The same class runs
+ * on host and clients, so host-local clicks and remote clicks use identical
+ * maths. Timing comes from the snapshot anchor + Web Audio clock; the JS
+ * interval only tops up the lookahead queue, so timer jitter never affects
+ * rhythm.
+ */
+export class MetronomeEngine {
+  private player: ClickPlayer;
+  private hostNow: () => number;
+  private snapshot: RoomSnapshot | null = null;
+  private nextTick = 0;
+  private lastKey = '';
+  private isRunning = false;
+
+  constructor(options: MetronomeEngineOptions) {
+    this.player = options.player;
+    this.hostNow = options.hostNow;
+  }
+
+  get running(): boolean {
+    return this.isRunning;
+  }
+
+  setSnapshot(snapshot: RoomSnapshot): void {
+    const previous = this.snapshot;
+    this.snapshot = snapshot;
+
+    if (!snapshot.song || snapshot.anchor === null || snapshot.transport !== 'playing') {
+      if (this.isRunning) {
+        this.isRunning = false;
+        this.player.stopAll();
+      }
+      this.lastKey = '';
+      return;
+    }
+
+    const key = [
+      snapshot.song.id,
+      snapshot.anchor.hostTime.toFixed(3),
+      snapshot.anchor.tick,
+      snapshot.song.bpm,
+      snapshot.song.timeSignature.numerator,
+      snapshot.song.timeSignature.denominator,
+      snapshot.song.subdivision,
+    ].join('|');
+
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      this.rebuildQueue(snapshot);
+      if (previous && previous.song?.id !== snapshot.song.id) {
+        // Do not bleed the previous song's already-queued tail into the new one.
+        this.player.stopAll();
+      }
+    }
+
+    this.isRunning = true;
+    this.flush();
+  }
+
+  /** Call on a short interval; safe if called more often than necessary. */
+  flush(): void {
+    const snapshot = this.snapshot;
+    if (!this.isRunning || !snapshot?.song || !snapshot.anchor) return;
+    if (snapshot.transport !== 'playing' || !this.player.ready) return;
+
+    const song = snapshot.song;
+    const tickMs = tickDurationMs(song.bpm, song.timeSignature.denominator, song.subdivision);
+    const now = this.hostNow();
+    const horizon = now + LOOKAHEAD_MS;
+    const preRoll = countInTicks(
+      song.countInBars,
+      song.timeSignature.numerator,
+      song.subdivision,
+    );
+    const firstTick = -preRoll;
+    const totalTicks =
+      song.lengthBars === null
+        ? Number.POSITIVE_INFINITY
+        : song.lengthBars * song.timeSignature.numerator * song.subdivision;
+
+    // If the clock jumped backwards or the snapshot is far ahead, re-seat.
+    if (this.nextTick < firstTick) this.nextTick = firstTick;
+
+    let guard = 0;
+    while (this.nextTick < totalTicks && guard < 512) {
+      guard += 1;
+      const time = tickTime(snapshot.anchor, tickMs, this.nextTick);
+      if (time > horizon) break;
+      if (time >= now - 25) {
+        const kind = clickKindForTick(
+          this.nextTick,
+          song.subdivision,
+          song.timeSignature.numerator,
+        );
+        const audioTime = this.player.currentTime + (time - now) / 1000;
+        this.player.play(kind, audioTime);
+      }
+      this.nextTick += 1;
+    }
+  }
+
+  /** Stops scheduling and silences queued clicks immediately. */
+  stop(): void {
+    this.isRunning = false;
+    this.lastKey = '';
+    this.player.stopAll();
+  }
+
+  dispose(): void {
+    this.stop();
+    this.snapshot = null;
+  }
+
+  private rebuildQueue(snapshot: RoomSnapshot): void {
+    const song = snapshot.song;
+    const anchor = snapshot.anchor;
+    if (!song || !anchor) return;
+    const tickMs = tickDurationMs(song.bpm, song.timeSignature.denominator, song.subdivision);
+    const now = this.hostNow();
+    const current = tickAt(anchor, tickMs, now);
+    const preRoll = countInTicks(
+      song.countInBars,
+      song.timeSignature.numerator,
+      song.subdivision,
+    );
+    const firstTick = -preRoll;
+    const upcoming = Math.max(firstTick, Math.ceil(current - 0.001));
+    // A beat boundary edit can land a few ms in the past; skip those ticks.
+    this.nextTick = upcoming;
+  }
+}

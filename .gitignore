@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vite/
+coverage/
+*.local
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Agent/IDE tooling and Python caches (not part of the app)
+.agents/
+.qodo/
+__pycache__/
+*.pyc

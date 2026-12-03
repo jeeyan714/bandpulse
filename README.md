@@ -1,0 +1,351 @@
+# BandPulse
+
+An offline-first, real-time collaborative band metronome with setlists, count-ins and
+automatic transitions. One device hosts; everyone else locks to the same bar over the
+local hotspot / LAN. No internet, account or cloud is required for playback.
+
+Stack: **React + TypeScript + Vite**, installable as a PWA and wrappable with
+**Capacitor** for Android. A tiny **Node WebSocket relay** provides the local room
+transport and can also serve the built app over the hotspot.
+
+---
+
+## Quick start
+
+```bash
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>:
+
+1. **Host a room** → choose a setlist → **Open host stage** → **Start click**.
+2. Click **Open client** to open a second tab that joins the same room through a
+   BroadcastChannel (same browser, zero setup). This exercises the full clock sync,
+   state sync and audio path.
+3. Use **Hotspot / LAN** instead when bandmates need to join from other devices.
+
+### Screens
+
+| Host stage | Client mirror |
+|---|---|
+| ![Host stage](docs/screenshot-host.png) | ![Client view](docs/screenshot-client.png) |
+
+| Home / room console | Setlist editor |
+|---|---|
+| ![Home](docs/screenshot-home.png) | ![Setlist editor](docs/screenshot-editor.png) |
+
+![Light theme](docs/screenshot-light.png)
+
+### Real LAN / hotspot room
+
+```bash
+npm run build
+npm run lan          # serves dist/ AND the WebSocket relay on port 8787
+```
+
+The terminal prints the LAN URLs (for example `http://192.168.1.20:8787`). On the host
+device, open that URL, host a room, and let the band open the same URL on their phones.
+Tap **Show QR** on the host stage and everyone can scan the join link instead of typing
+the room code. All traffic stays inside the local network.
+
+> A phone browser cannot listen on a TCP port by itself. For phone-only hosting the
+> relay must run somewhere on the hotspot (this repo's `server/` via Node/Termux, or a
+> future native Capacitor plugin). See [Known limits](#known-limits).
+
+### Phone-only hosting (Android + Termux)
+
+`npm run host` builds the app, starts the relay and prints a scannable QR for every LAN
+address. That is enough to host from the phone itself under Termux — no laptop:
+
+```bash
+# In Termux (install it from F-Droid, not the Play Store build)
+pkg update && pkg install -y nodejs-lts
+# put this repo on the phone, then:
+cd BandMetronome
+bash scripts/termux-host.sh
+```
+
+1. Turn on the Android hotspot, or join the same Wi-Fi as the band.
+2. Scan the printed QR with a bandmate's camera (or open the printed `http://<ip>:8787`).
+3. On the host phone, open the same URL, host a room, then tap **Show QR** for the room
+   link. Opening `localhost` also works: the app asks the relay for its LAN address and
+   builds the QR from that.
+4. Keep Termux in the foreground or take its wake lock (the script does this for you);
+   disable battery optimization for Termux so Android does not suspend the relay.
+
+If the phone has several interfaces, force the hotspot address with
+`HOST_IP=192.168.43.1 npm run host`. iOS cannot run a listening relay this way — use a
+laptop on the hotspot, or the Capacitor shell with a native plugin.
+
+### Capacitor Android shell (optional)
+
+```bash
+npm i @capacitor/core @capacitor/cli @capacitor/android
+npx cap add android
+npm run build
+npx cap sync android
+npx cap open android
+```
+
+`capacitor.config.ts` is included. The web/PWA build already works offline; Capacitor
+adds a native shell, not a different timing model.
+
+### Deploying to Vercel (and what offline means)
+
+The static app deploys to Vercel cleanly — `vercel.json` is included, and
+`npm run build` also generates a build-specific service worker that precaches every
+hashed asset and font.
+
+```bash
+vercel --prod
+# or import the repo: framework Vite, build `npm run build`, output `dist`
+```
+
+What works from a Vercel URL:
+
+- After the **first online visit**, the app shell is precached. It then reloads and runs
+  with no internet, including installed-PWA mode.
+- Setlist editing, count-ins, click audio, theme and tone settings work offline.
+- Host + client over **BroadcastChannel** works offline between tabs on the same device.
+
+What does **not** work from a Vercel URL:
+
+- Vercel cannot host the room relay: serverless functions do not keep long-lived
+  WebSocket connections.
+- A Vercel page is HTTPS, so browsers block a plain `ws://` socket to a LAN relay
+  (mixed content). The app now warns about this in the connection form.
+
+Practical paths:
+
+1. **Band night (recommended):** run `npm run lan` on a laptop/hotspot host and open the
+   printed `http://<host-ip>:8787` URL on every device. The relay serves the app and the
+   socket from the same LAN origin, so everything is fully offline. Vercel is optional.
+2. **Vercel page + LAN sync:** put the relay behind TLS with a certificate the devices
+   trust (Caddy with an internal CA or `mkcert`), then enter the `wss://` address in the
+   app. This is advanced but avoids mixed content.
+3. **Future:** a WebRTC data-channel transport would allow Vercel-origin peer sync with
+   no relay, using QR/manual signaling on the LAN. Not implemented in this slice.
+
+A PWA installed from Vercel is still useful offline for single-device click/setlists and
+same-device client mirroring; use the LAN URL when multiple phones must stay in sync.
+
+---
+
+## What is implemented
+
+### Real-time host → client sync
+
+- **Host-authoritative state.** BPM, time signature, subdivision, play/stop, count-in,
+  active song, setlist position, rest/auto-advance are all in one immutable
+  `RoomSnapshot`, revisioned and broadcast from the host.
+- **Live edits without phase jumps.** Changing BPM, meter or subdivision re-anchors the
+  grid on the next whole beat. The host computes the anchor timestamp once; every device
+  derives its own click schedule from it.
+- **Clock offset estimation.** Clients send NTP-style `ping`/`pong` samples, keep the
+  lowest-RTT sample and median-filter near-best offsets. The client maps host time to
+  its own `performance.now()` timeline.
+- **Scheduled audio lookahead.** A 25 ms JS wake-up loop only tops up a 140 ms Web Audio
+  queue. Click times are scheduled on the `AudioContext` clock, so timer jitter never
+  becomes rhythmic drift. Accents/downbeats are synthesized locally, fully offline.
+- **Auto-reconnect.** WebSocket transport reconnects with capped exponential backoff.
+  Clients re-handshake, reset the clock, and resume from the latest host snapshot;
+  stale state is muted instead of clicking out of phase.
+- **Phone host launcher.** `npm run host` builds if needed, serves `dist/` and the relay
+  from one process, discovers LAN addresses, and prints a terminal QR for each one;
+  `scripts/termux-host.sh` adds the Termux wake lock and dependency install.
+
+### Setlist and transition state machine
+
+- Ordered songs, each with BPM, meter, subdivision (`1/2/3/4` clicks per beat), count-in
+  bars, fixed length in bars (or open-ended), artist and stage note.
+- Transitions: **hold for cue** or **auto advance**, configurable **silent gap**, and
+  optional **count-in on advance**.
+- Automatic count-in and gap countdown on every device.
+- Live overrides: next / previous / jump to song, **+4 bars** extend, immediate “start
+  next now” during a rest, hold-for-cue override.
+- Setlist library persisted in `localStorage`; import/export a setlist as JSON for
+  sharing (works with no network).
+
+### Live stage UI
+
+- High-contrast dark stage display with huge tabular BPM, song/position, bar countdown,
+  beat grid and subdivision pips.
+- Host stage mode hides the editing chrome; keyboard shortcuts: `Space` start/stop,
+  `←`/`→` songs, `T` tap tempo.
+- Host controls: ±1/±5 BPM, tap tempo, direct BPM entry, meter presets, subdivision,
+  count-in, gap, transition mode, volume, connected-bandmate list, copy join link.
+- Offline QR pairing: the host stage renders a QR of the join link; the join screen
+  scans it with the live camera where HTTPS allows, or decodes a photo of the code on a
+  plain hotspot URL. The QR carries the room code, transport and relay address.
+- Client view: read-only BPM/song/beat mirror, clock-lock and RTT indicators, explicit
+  audio-enable button.
+- Dark/light theme toggle (persisted, no flash on reload).
+- Four offline-synthesized click tones per device: Classic, Beep, Woodblock, Tick.
+- PWA install + build-versioned service-worker precache for offline reloads.
+
+---
+
+## Architecture
+
+```
+src/
+  core/
+    types.ts              Domain model + clamping
+    timing.ts             Beat/tick maths, anchors, bar counts
+    audio/
+      click-player.ts     Offline sine/noise click synthesis (Web Audio)
+      metronome-engine.ts Lookahead scheduler driven by RoomSnapshot
+    host/engine.ts        Authoritative transport + setlist state machine
+    session/
+      host-session.ts     Engine ↔ transport, presence, ping/pong
+      client-session.ts   Clock sync, read-only snapshots, reconnect
+    sync/
+      clock.ts            NTP-style offset estimator
+      protocol.ts         Wire messages + transport interface
+    storage.ts            Setlist/settings persistence + import/export
+  transport/
+    broadcast-transport.ts  Same-device tabs (zero setup demo/tests)
+    websocket-transport.ts  LAN relay client with reconnect
+  ui/                    Home, HostStage, ClientStage, SetlistEditor
+server/index.mjs         HTTP static server + star WebSocket relay
+scripts/host.mjs         LAN/phone launcher with QR codes for each LAN URL
+scripts/termux-host.sh   Phone-only host for Android/Termux
+tests/                   Pure timing, state machine, scheduler, clock, E2E sync
+```
+
+Data flow:
+
+```
+Host UI ──commands──► HostEngine ──snapshot──► HostSession ──WireMessage──► LAN relay
+                                                   │                         │
+                                         MetronomeEngine                   clients
+                                                   │                         │
+                                              ClickPlayer        ClientSession ──► MetronomeEngine
+                                                                       │
+                                                                  ClockSync (ping/pong)
+```
+
+The relay is deliberately dumb: it routes messages and reports disconnects. Musical
+authority never lives on the server, so a relay restart cannot rewrite the grid.
+
+### Timing model in one paragraph
+
+The host stores an anchor `{ hostTime, tick }`. Tick length is
+`60000 / bpm × (4 / denominator) / subdivision`. A client schedules ticks with
+`hostTime + (tick − anchor.tick) × tickLength` after converting the host timestamp to
+its own audio clock (`performance.now() + offset`, then `AudioContext.currentTime`).
+BPM edits choose the next whole beat, so the new anchor is continuous with the old grid.
+Count-in ticks are negative tick indices before tick 0 (the downbeat).
+
+---
+
+## Stack and transport trade-offs
+
+**Why web + React + TypeScript.** The entire timing/setlist/sync core is framework-free
+TypeScript and runs identically on host and client. It is testable in Node and ships to
+any phone browser/PWA with no build toolchain on the band's devices. This environment had
+no Flutter or Android SDK, and the browser path is the one that could be executed and
+verified end-to-end here. Capacitor can wrap the same bundle later.
+
+**Hotspot / LAN WebSockets vs Bluetooth.**
+
+| | LAN WebSocket (chosen) | Bluetooth |
+|---|---|---|
+| Topology | One local relay, many clients, ~1–10 ms RTT | Point-to-point / small piconet, 7.5–30 ms connection intervals |
+| Range | Full Wi-Fi/hotspot range | ~10 m, body-blocking |
+| Platform | Any modern browser | Web Bluetooth is unavailable on iOS Safari; native plugins required |
+| Failure mode | Relay must run on some device | Pairing/OS permission friction, GATT throughput |
+| Band size | Effectively unlimited | 7 active peripherals typical |
+
+LAN is the recommended default. Bluetooth is feasible as a native fallback for a
+two-device click link but adds platform-specific pairing and latency variance; it is not
+implemented here. Sub-10 ms LAN RTT is well below a 16th note at 300 BPM (50 ms), and
+the lookahead scheduler absorbs UI/network jitter.
+
+**Latency budget.** Web Audio `latencyHint: 'interactive'` typically adds 10–30 ms output
+latency on phones. That is constant on each device and does not accumulate. Clock offset
+error is roughly half the minimum observed RTT (often < 2 ms on a hotspot), far smaller
+than a subdivision. Bluetooth audio would be unusable for a shared click due to codec
+latency; Bluetooth transport (state only) is a different matter.
+
+**Online mode.** Playback never touches the network. Setlists/accounts can be layered
+on later as an optional adapter around `SetlistStore` with a queue-and-merge policy:
+compile/load from local storage first, sync in the background only when the host is
+online and idle. No cloud code is required by the current vertical slice; import/export
+covers offline sharing today. A cloud sync adapter must never block `HostEngine`.
+
+---
+
+## Verification
+
+```bash
+npm test              # 45 unit + integration tests
+npm run typecheck
+npm run build
+npm run test:relay    # spawns the real relay; checks handshake/routing/disconnect
+npm run test:ui       # Edge/Chrome E2E for host/client + theme + tone
+npm run test:offline  # browser offline-mode PWA + same-device sync test
+npm run host          # build if needed, serve + relay, print LAN QR codes
+```
+
+- `tests/timing.test.ts` — BPM/meter/subdivision maths, negative count-in ticks,
+  anchors, bar counts.
+- `tests/host-engine.test.ts` — count-in → playing, BPM/subdivision re-anchoring,
+  hold/auto transitions, gaps, count-in on advance, manual next, extend, clamp.
+- `tests/clock.test.ts` — zero/symmetric delay, low-RTT preference, median filtering.
+- `tests/metronome-engine.test.ts` — Web Audio schedule spacing, accent/sub clicks,
+  deduplication, re-anchor, count-in, stop silencing.
+- `tests/setlists.test.ts` — JSON import/export round-trip and malformed-file handling.
+- `tests/relay.test.ts` — ws:// acceptance, HTTPS mixed-content rejection, wss://
+  acceptance.
+- `tests/qr.test.ts` — join-link generation (including localhost → relay host swap) and
+  QR payload parsing (links, bare codes, ws/wss derivation).
+- `tests/sync-integration.test.ts` — real `HostSession` + `ClientSession` over
+  BroadcastChannel; verifies welcome, clock lock, BPM, meter, subdivision, song skip
+  and stop propagation.
+- `scripts/smoke-relay.mjs` — starts `server/index.mjs`, joins a host and client over
+  real WebSockets, checks hello/welcome, ping/pong, broadcast state and bye.
+- `scripts/ui-smoke.mjs` (optional, needs Edge/Chrome) — opens the built app, hosts a
+  room, starts the click, joins a second browser tab as a client, asserts
+  “clock locked” and that a live 128 → 133 BPM edit reaches the client. It also switches
+  light/dark theme and changes the click tone. Set `TRANSPORT=lan` (plus `APP_URL` /
+  `RELAY`) to exercise the real relay instead of the same-device channel.
+- `scripts/offline-smoke.mjs` — loads the app once, forces the browser fully offline,
+  reloads from the service worker, hosts a room and checks that a second offline tab can
+  join and follow a live BPM edit.
+
+Last verified in this repo: typecheck clean, 45/45 tests, production build OK, relay
+smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
+(host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
+light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
+scanner overlay opened with camera/photo fallback, `npm run host` started the relay and
+printed a terminal QR for each LAN address, and a full offline reload + host/client sync
+PASS with the network disabled at the browser level.
+
+---
+
+## Known limits
+
+- **Phone-only hosting:** a browser tab cannot open a listening socket. Android can host
+  today with Termux (`bash scripts/termux-host.sh`), which runs the same relay on the
+  phone. iOS and a one-tap Android experience still need a native Capacitor
+  WebSocket-server plugin; the transport interface is isolated so it can be dropped in
+  without touching the timing or setlist core.
+- **Vercel cannot host the relay**, and an HTTPS Vercel page cannot open a plain `ws://`
+  LAN socket. For offline multi-device rooms, use the relay-served LAN URL (the app now
+  warns instead of silently failing); a trusted `wss://` relay is the alternative.
+- **Background tabs:** mobile browsers throttle/suspend background audio and timers.
+  Keep the client tab visible and the screen awake during a set. A native shell with a
+  foreground service is the robust solution.
+- **Clock sync quality** is shown as RTT on the client. Very congested Wi-Fi or a host
+  under heavy CPU load can increase jitter; the lookahead queue still prevents
+  cumulative drift but may reduce sync precision.
+- **Bluetooth** and **cloud accounts** are designed-for but not implemented.
+- iOS Safari may require a tap to start audio (the explicit Enable audio button), and
+  PWA background behavior differs from Android.
+- Live QR camera scanning needs a secure context (HTTPS or the Capacitor shell); on a
+  plain `http://` hotspot URL use the photo option or the phone’s own camera app. The QR
+  itself always encodes the full join link, so a native camera scan works offline.
+- Live host edits to transition/meter are intentionally not written back to the saved
+  setlist; edit the setlist in the library to persist changes.
