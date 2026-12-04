@@ -7,7 +7,17 @@
 export type Subdivision = 1 | 2 | 3 | 4;
 export type TimeSignatureDenominator = 4 | 8;
 export type ThemeMode = 'dark' | 'light';
+export type AccentId = 'lime' | 'amber' | 'sky' | 'violet' | 'rose' | 'cyan';
 export type ClickSound = 'classic' | 'beep' | 'wood' | 'tick';
+
+export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; swatch: string }> = [
+  { id: 'lime', label: 'Lime', swatch: '#c2ff45' },
+  { id: 'amber', label: 'Amber', swatch: '#ffb454' },
+  { id: 'sky', label: 'Sky', swatch: '#7da8ff' },
+  { id: 'violet', label: 'Violet', swatch: '#c49bff' },
+  { id: 'rose', label: 'Rose', swatch: '#ff7a9c' },
+  { id: 'cyan', label: 'Cyan', swatch: '#5eead4' },
+];
 
 export const CLICK_SOUND_OPTIONS: Array<{ id: ClickSound; label: string }> = [
   { id: 'classic', label: 'Classic' },
@@ -100,6 +110,7 @@ export interface AppSettings {
   volume: number;
   clickSound: ClickSound;
   theme: ThemeMode;
+  accent: AccentId;
   reducedMotion: boolean;
 }
 

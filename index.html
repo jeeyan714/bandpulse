@@ -18,8 +18,10 @@
       try {
         const saved = JSON.parse(localStorage.getItem('bandpulse:v1:settings') || '{}');
         document.documentElement.dataset.theme = saved.theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.accent = typeof saved.accent === 'string' ? saved.accent : 'lime';
       } catch {
         document.documentElement.dataset.theme = 'dark';
+        document.documentElement.dataset.accent = 'lime';
       }
     </script>
     <title>BandPulse — Band metronome</title>

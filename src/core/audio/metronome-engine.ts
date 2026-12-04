@@ -38,7 +38,6 @@ export class MetronomeEngine {
   }
 
   setSnapshot(snapshot: RoomSnapshot): void {
-    const previous = this.snapshot;
     this.snapshot = snapshot;
 
     if (!snapshot.song || snapshot.anchor === null || snapshot.transport !== 'playing') {
@@ -61,12 +60,13 @@ export class MetronomeEngine {
     ].join('|');
 
     if (key !== this.lastKey) {
+      const hadQueuedGrid = this.lastKey !== '';
       this.lastKey = key;
+      // A BPM/meter/subdivision edit re-anchors the grid. Clear the old
+      // lookahead first, otherwise the old beat can overlap the new one and
+      // make the next click sound like an extra downbeat or a changed tone.
+      if (hadQueuedGrid) this.player.stopAll();
       this.rebuildQueue(snapshot);
-      if (previous && previous.song?.id !== snapshot.song.id) {
-        // Do not bleed the previous song's already-queued tail into the new one.
-        this.player.stopAll();
-      }
     }
 
     this.isRunning = true;

@@ -1,5 +1,5 @@
 import type { AppSettings, ClickSound } from '../core/types';
-import { CLICK_SOUND_OPTIONS } from '../core/types';
+import { ACCENT_OPTIONS, CLICK_SOUND_OPTIONS } from '../core/types';
 import type { RelayStatus } from '../native/lan-relay';
 import { Dropdown } from './Dropdown';
 import { ArrowLeftIcon, MoonIcon, MusicIcon, SoundIcon, SunIcon, WifiIcon } from './icons';
@@ -153,6 +153,24 @@ export function SettingsScreen({
               <strong>Light</strong>
               <span>Daylight rehearsal</span>
             </button>
+          </div>
+
+          <div className="settings-field">
+            <span>Accent</span>
+            <div className="accent-choices" role="group" aria-label="Accent color">
+              {ACCENT_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  className={`accent-choice ${settings.accent === option.id ? 'active' : ''}`}
+                  aria-pressed={settings.accent === option.id}
+                  aria-label={option.label}
+                  onClick={() => update({ accent: option.id })}
+                >
+                  <span className="accent-swatch" style={{ background: option.swatch }} />
+                  <span>{option.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 

@@ -179,7 +179,10 @@ export function HostStage({
       sound: clickSound,
       title: song.title,
     };
-    const sessionKey = `${song.id}:${snapshot.startedAt ?? 0}`;
+    // An anchor change is a live BPM/meter/subdivision re-anchor. Restart the
+    // native engine at the new grid so the host speaker cannot drift from the
+    // snapshot that clients are following.
+    const sessionKey = `${song.id}:${snapshot.startedAt ?? 0}:${snapshot.anchor?.hostTime ?? 0}:${snapshot.anchor?.tick ?? 0}`;
 
     if (sessionKey !== nativeKeyRef.current) {
       nativeKeyRef.current = sessionKey;

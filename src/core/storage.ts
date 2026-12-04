@@ -1,6 +1,8 @@
 import { makeId } from './sync/protocol';
-import type { AppSettings, Setlist, Song } from './types';
-import { normaliseSong, normaliseTransition } from './types';
+import type { AccentId, AppSettings, Setlist, Song } from './types';
+import { ACCENT_OPTIONS, normaliseSong, normaliseTransition } from './types';
+
+const ACCENT_IDS = new Set(ACCENT_OPTIONS.map((option) => option.id));
 
 const STORAGE_KEY = 'bandpulse:v1:setlists';
 const SETTINGS_KEY = 'bandpulse:v1:settings';
@@ -12,6 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   volume: 0.9,
   clickSound: 'classic',
   theme: 'dark',
+  accent: 'lime',
   reducedMotion: false,
 };
 
@@ -200,6 +203,7 @@ export function loadSettings(): AppSettings {
           ? parsed.clickSound
           : 'classic',
       theme: parsed.theme === 'light' ? 'light' : 'dark',
+      accent: ACCENT_IDS.has(parsed.accent as AccentId) ? (parsed.accent as AccentId) : 'lime',
       reducedMotion: Boolean(parsed.reducedMotion),
     };
   } catch {

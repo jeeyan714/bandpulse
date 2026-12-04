@@ -126,7 +126,7 @@ describe('MetronomeEngine scheduling', () => {
   });
 
   it('reschedules from a new anchor after a live BPM edit', () => {
-    const { player, played, setAudioTime } = makePlayer();
+    const { player, played, setAudioTime, stops } = makePlayer();
     let now = 1000;
     const engine = new MetronomeEngine({ player, hostNow: () => now });
     engine.setSnapshot(makeSnapshot());
@@ -139,6 +139,8 @@ describe('MetronomeEngine scheduling', () => {
         anchor: { hostTime: 1500, tick: 1 },
       }),
     );
+    // Old queued grid is cleared so the previous beat cannot overlap the new one.
+    expect(stops()).toBeGreaterThan(0);
     // Next beat is 100ms in the future on the host clock, 0.5s on the audio clock.
     expect(played.at(-1)?.kind).toBe('beat');
     expect(played.at(-1)?.when).toBeCloseTo(0.5, 4);

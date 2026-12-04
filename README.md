@@ -217,6 +217,14 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   insets supplied by the Android shell (or `env(safe-area-inset-*)` on iOS/PWA).
 - **Native-feeling controls.** All pickers are anchored dropdown menus (not the OS
   `<select>` popup), and dark/light is chosen from Settings instead of a sun/moon button.
+- **Accent palettes + flat surfaces.** Six accents — Lime, Amber, Sky, Violet, Rose and
+  Cyan — each with a matched light/dark text colour. The visual system is flat: solid
+  panels, 1px borders, no gradients, neon glows or heavy drop shadows; the accent is
+  reserved for actions and active state.
+- **Live-edit timing fix.** When BPM, meter or subdivision changes, the old Web Audio
+  lookahead queue is cleared before the grid is re-anchored. Previously the previous
+  beat could overlap the new one, which sounded like an extra downbeat or a slightly
+  different click tone. The Android background engine also restarts at the new anchor.
 - **Latency work.** Clicks are mapped through `AudioContext.getOutputTimestamp()` so the
   device output latency is compensated, the client clock pings every second and bursts
   again when the app becomes visible. The native background engine starts at the next
@@ -407,7 +415,8 @@ the same-device channel and a real LAN relay (relay + LAN address + host welcome
 + live snapshot), `npm run host` started the relay and printed a terminal QR for each
 LAN address, `npm run test:native` served `dist/` and passed the full host/client
 handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
-bottom tab shell and safe-area app bars, and a debug APK built successfully against
+bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, and a debug
+APK built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and

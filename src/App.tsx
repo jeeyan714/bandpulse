@@ -81,6 +81,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.dataset.accent = settings.accent;
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute('content', settings.theme === 'light' ? '#f2f3ec' : '#05070c');
     if (isNativeHost()) {
