@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { makeRoomCode } from '../core/sync/protocol';
 import type { AppSettings, Setlist } from '../core/types';
 import { defaultRelayUrl } from '../transport/websocket-transport';
@@ -12,6 +12,7 @@ import {
   LockIcon,
   MusicIcon,
   PlusIcon,
+  QrIcon,
   SoundIcon,
   UsersIcon,
   WifiIcon,
@@ -68,14 +69,17 @@ export function HomeScreen({
 }: Props) {
   const [role, setRole] = useState<'host' | 'join'>(prefillCode ? 'join' : 'host');
   const [hostName, setHostName] = useState(settings.hostName);
-  const [hostTransport, setHostTransport] = useState<'local' | 'lan'>(settings.transport);
+  const autoLan = settings.transport === 'lan' || nativeApp || window.location.port === '8787';
+  const [hostTransport, setHostTransport] = useState<'local' | 'lan'>(autoLan ? 'lan' : 'local');
   const [relayUrl, setRelayUrl] = useState(prefillRelay || settings.relayUrl || defaultRelayUrl());
   const [setlistId, setSetlistId] = useState<string>(setlists[0]?.id ?? '');
   const [roomKey, setRoomKey] = useState(0);
   const roomCode = useMemo(() => makeRoomCode(4), [roomKey]);
   const [joinCode, setJoinCode] = useState(prefillCode);
   const [joinName, setJoinName] = useState('Bandmate');
-  const [joinTransport, setJoinTransport] = useState<'local' | 'lan'>(prefillTransport);
+  const [joinTransport, setJoinTransport] = useState<'local' | 'lan'>(
+    prefillCode ? prefillTransport : autoLan ? 'lan' : 'local',
+  );
   const [error, setError] = useState('');
   const [rooms, setRooms] = useState<Array<{ code: string; clients: number }>>([]);
   const [discovering, setDiscovering] = useState(false);
@@ -278,19 +282,6 @@ export function HomeScreen({
                   />
                 </label>
 
-                <div className="field">
-                  <span>Room code</span>
-                  <div className="room-code-row">
-                    <strong className="room-code">{roomCode}</strong>
-                    <button className="icon-button" onClick={copyCode} aria-label="Copy room code">
-                      <CopyIcon size={18} />
-                    </button>
-                    <button className="text-button" onClick={() => setRoomKey((k) => k + 1)}>
-                      New code
-                    </button>
-                  </div>
-                </div>
-
                 <label className="field">
                   <span>Start with</span>
                   <select value={setlistId} onChange={(event) => setSetlistId(event.target.value)}>
@@ -319,12 +310,32 @@ export function HomeScreen({
                   Open host stage
                   <ChevronIcon size={18} />
                 </button>
+
+                <div className="field room-code-field">
+                  <span>Room code</span>
+                  <div className="room-code-row">
+                    <strong className="room-code">{roomCode}</strong>
+                    <button className="icon-button" onClick={copyCode} aria-label="Copy room code">
+                      <CopyIcon size={18} />
+                    </button>
+                    <button className="text-button" onClick={() => setRoomKey((k) => k + 1)}>
+                      New code
+                    </button>
+                  </div>
+                </div>
                 <p className="console-hint">
-                  Share the room code, then tap Start click on stage to enable audio.
+                  Tap Start click on stage, then invite the band with the QR on stage.
                 </p>
               </div>
             ) : (
               <div className="console-body" role="tabpanel">
+                <button className="primary-button wide scan-cta" onClick={() => setScannerOpen(true)}>
+                  <QrIcon size={18} />
+                  Scan the host’s QR
+                </button>
+                <div className="join-divider">
+                  <span>or enter the room code</span>
+                </div>
                 <div className="field">
                   <span>Room code</span>
                   <div className="room-code-row">
@@ -338,9 +349,6 @@ export function HomeScreen({
                       onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
                       placeholder="ABCD"
                     />
-                    <button className="text-button" onClick={() => setScannerOpen(true)}>
-                      Scan QR
-                    </button>
                     {joinTransport === 'lan' && (
                       <button
                         className="text-button"
@@ -482,65 +490,135 @@ function TransportPicker({
   nativeApp?: boolean;
 }) {
   const problem = value === 'lan' ? relayUrlProblem(relayUrl) : null;
+  const embedded = value === 'lan' && Boolean(nativeRelay?.running);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [relayState, setRelayState] = useState<'idle' | 'checking' | 'ok' | 'fail'>('idle');
+
+  useEffect(() => {
+    if (value !== 'lan') {
+      setRelayState('idle');
+      return;
+    }
+    if (nativeRelay?.running) {
+      setRelayState('ok');
+      return;
+    }
+    if (problem) {
+      setRelayState('fail');
+      return;
+    }
+    const base = relayUrl.trim().replace(/^ws/, 'http').replace(/\/$/, '');
+    if (!base) {
+      setRelayState('idle');
+      return;
+    }
+    let cancelled = false;
+    setRelayState('checking');
+    fetch(`${base}/api/health`, { signal: AbortSignal.timeout(3_000) })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { ok?: boolean } | null) => {
+        if (!cancelled) setRelayState(data?.ok ? 'ok' : 'fail');
+      })
+      .catch(() => {
+        if (!cancelled) setRelayState('fail');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [value, relayUrl, problem, nativeRelay?.running]);
+
+  const statusClass = embedded ? 'ready' : value === 'local' ? 'idle' : relayState;
+  const title = embedded
+    ? 'Hosting on this phone'
+    : value === 'local'
+      ? 'Same device'
+      : relayState === 'ok'
+        ? 'Hotspot / LAN ready'
+        : relayState === 'checking'
+          ? 'Checking relay…'
+          : relayState === 'fail'
+            ? 'Hotspot / LAN needs attention'
+            : 'Hotspot / LAN';
+  const detail = embedded
+    ? nativeRelay?.addresses[0]
+      ? `http://${nativeRelay.addresses[0]}:${nativeRelay.port}`
+      : 'Turn on the hotspot to get a LAN address.'
+    : value === 'local'
+      ? 'Host and client tabs in this browser.'
+      : relayState === 'fail'
+        ? (problem ?? 'Relay unreachable — check the address.')
+        : relayUrl;
+
   return (
     <div className={`transport-picker ${compact ? 'compact' : ''}`}>
       <span className="field-label">Connection</span>
-      <div className="segmented">
-        <button className={value === 'local' ? 'active' : ''} onClick={() => onChange('local')}>
-          Same device
-        </button>
-        <button className={value === 'lan' ? 'active' : ''} onClick={() => onChange('lan')}>
-          Hotspot / LAN
+      <div className={`connection-card ${statusClass}`}>
+        <span className="connection-dot" aria-hidden />
+        <div className="connection-copy">
+          <strong>{title}</strong>
+          <span>{detail}</span>
+        </div>
+        <button className="text-button" onClick={() => setShowAdvanced((current) => !current)}>
+          {showAdvanced ? 'Done' : 'Change'}
         </button>
       </div>
-      {value === 'lan' ? (
-        <>
-          <input
-            className="relay-input"
-            value={relayUrl}
-            onChange={(event) => onRelayUrl(event.target.value)}
-            placeholder={httpsPage ? 'wss://192.168.1.20:8787' : 'ws://192.168.1.20:8787'}
-            spellCheck={false}
-          />
-          {httpsPage ? (
-            <p className="field-help warn">
-              This page is served over HTTPS. Browsers block plain <code>ws://</code> LAN
-              sockets from HTTPS pages. For fully offline band rooms, open the relay’s{' '}
-              <strong>http://&lt;host-ip&gt;:8787</strong> URL on every device — or run the
-              relay with a trusted certificate and use <code>wss://</code>.
-            </p>
-          ) : problem ? (
-            <p className="field-help warn">{problem}</p>
-          ) : nativeRelay?.running ? (
-            <p className="field-help">
-              Embedded relay is running on port {nativeRelay.port}
-              {nativeRelay.addresses[0] ? (
-                <>
-                  {' '}
-                  — bandmates open{' '}
-                  <code>
-                    http://{nativeRelay.addresses[0]}:{nativeRelay.port}
-                  </code>
-                </>
+
+      {value === 'lan' && problem && !showAdvanced && (
+        <p className="field-help warn">{problem}</p>
+      )}
+
+      {showAdvanced && (
+        <div className="transport-advanced">
+          <div className="segmented">
+            <button
+              className={value === 'local' ? 'active' : ''}
+              onClick={() => onChange('local')}
+            >
+              Same device
+            </button>
+            <button className={value === 'lan' ? 'active' : ''} onClick={() => onChange('lan')}>
+              Hotspot / LAN
+            </button>
+          </div>
+          {value === 'lan' ? (
+            <>
+              <input
+                className="relay-input"
+                value={relayUrl}
+                onChange={(event) => onRelayUrl(event.target.value)}
+                placeholder={httpsPage ? 'wss://192.168.1.20:8787' : 'ws://192.168.1.20:8787'}
+                spellCheck={false}
+              />
+              {httpsPage ? (
+                <p className="field-help warn">
+                  This page is served over HTTPS. Browsers block plain <code>ws://</code> LAN
+                  sockets from HTTPS pages. For fully offline band rooms, open the relay’s{' '}
+                  <strong>http://&lt;host-ip&gt;:8787</strong> URL on every device — or run the
+                  relay with a trusted certificate and use <code>wss://</code>.
+                </p>
+              ) : problem ? (
+                <p className="field-help warn">{problem}</p>
+              ) : embedded ? (
+                <p className="field-help">
+                  Embedded relay on port {nativeRelay?.port}. Bandmates open the address above.
+                </p>
+              ) : nativeApp ? (
+                <p className="field-help">
+                  Starting the embedded relay… If this persists, reinstall the app build.
+                </p>
               ) : (
-                ' — turn on the hotspot to get a LAN address.'
+                <p className="field-help">
+                  Run <code>npm run host</code> on the hotspot device (laptop, or phone via{' '}
+                  <code>scripts/termux-host.sh</code>). It prints a QR for each LAN address.
+                </p>
               )}
-            </p>
-          ) : nativeApp ? (
-            <p className="field-help">
-              Starting the embedded relay… If this persists, reinstall the app build.
-            </p>
+            </>
           ) : (
             <p className="field-help">
-              Run <code>npm run host</code> on the hotspot device (laptop, or phone via{' '}
-              <code>scripts/termux-host.sh</code>). It prints a QR for each LAN address.
+              Opens a private channel between tabs in this browser. Works fully offline.
             </p>
           )}
-        </>
-      ) : (
-        <p className="field-help">
-          Opens a private channel between tabs in this browser. Works fully offline.
-        </p>
+        </div>
       )}
     </div>
   );

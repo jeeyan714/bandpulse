@@ -18,6 +18,7 @@ import { BpmReadout, BeatGrid, PhaseChip, SongMeta, subdivisionLabel } from './S
 import { NumberField } from './NumberField';
 import { QrCode } from './QrCode';
 import { isLocalhostUrl } from './qr';
+import { RelayTest } from './RelayTest';
 import { ThemeToggle } from './ThemeToggle';
 import {
   ArrowLeftIcon,
@@ -31,6 +32,7 @@ import {
   StopIcon,
   TapIcon,
   UsersIcon,
+  WifiIcon,
 } from './icons';
 
 const hostPerfNow = () => performance.now();
@@ -104,6 +106,7 @@ export function HostStage({
   const clock = useStageClock(snapshot, hostPerfNow);
   const [stageMode, setStageMode] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [showTest, setShowTest] = useState(false);
   const [toast, setToast] = useState('');
   const [tapPulse, setTapPulse] = useState(0);
   const tapsRef = useRef<number[]>([]);
@@ -263,6 +266,14 @@ export function HostStage({
             <UsersIcon size={16} />
             {hostState.clients.length}
           </span>
+          <button
+            className="ghost-button compact invite-button"
+            onClick={() => setShowQr(true)}
+            aria-label="Invite bandmates"
+          >
+            <QrIcon size={16} />
+            <span className="invite-label">Invite</span>
+          </button>
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button className="ghost-button compact hide-on-stage" onClick={openClient}>
             <ExternalIcon size={16} />
@@ -284,6 +295,19 @@ export function HostStage({
           <span>Click audio is blocked by the browser until you enable it.</span>
           <button className="text-button strong" onClick={() => void onEnableAudio()}>
             Enable audio
+          </button>
+        </div>
+      )}
+
+      {hostState.clients.length === 0 && (
+        <div className="host-setup-strip">
+          <span className="setup-dot" aria-hidden />
+          <span>No bandmates connected yet.</span>
+          <button className="text-button strong" onClick={() => setShowQr(true)}>
+            Invite
+          </button>
+          <button className="text-button" onClick={() => setShowTest(true)}>
+            Test this room
           </button>
         </div>
       )}
@@ -667,6 +691,10 @@ export function HostStage({
                   <QrIcon size={16} />
                   Show QR
                 </button>
+                <button className="secondary-button" onClick={() => setShowTest(true)}>
+                  <WifiIcon size={16} />
+                  Test connection
+                </button>
               </div>
               <p className="field-help">
                 {config.transport === 'lan'
@@ -735,16 +763,30 @@ export function HostStage({
                 phones.
               </p>
             )}
-            <button
-              className="secondary-button"
-              onClick={() => void copy(clientUrl, 'Join link copied')}
-            >
-              <CopyIcon size={16} />
-              Copy join link
-            </button>
+            <div className="pairing-actions">
+              <button
+                className="secondary-button"
+                onClick={() => void copy(clientUrl, 'Join link copied')}
+              >
+                <CopyIcon size={16} />
+                Copy join link
+              </button>
+              <button
+                className="secondary-button"
+                onClick={() => {
+                  setShowQr(false);
+                  setShowTest(true);
+                }}
+              >
+                <WifiIcon size={16} />
+                Test connection
+              </button>
+            </div>
           </div>
         </div>
       )}
+
+      {showTest && <RelayTest config={config} onClose={() => setShowTest(false)} />}
 
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">
         {toast}

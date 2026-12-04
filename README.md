@@ -20,10 +20,13 @@ npm run dev
 Open <http://localhost:5173>:
 
 1. **Host a room** → choose a setlist → **Open host stage** → **Start click**.
-2. Click **Open client** to open a second tab that joins the same room through a
+2. In the host stage, tap **Invite → Test connection** (or **Test this room** on the
+   setup strip). A hidden client checks the relay, host handshake, clock and live state
+   without needing a second phone.
+3. Click **Open client** to open a second tab that joins the same room through a
    BroadcastChannel (same browser, zero setup). This exercises the full clock sync,
    state sync and audio path.
-3. Use **Hotspot / LAN** instead when bandmates need to join from other devices.
+4. Use **Hotspot / LAN** instead when bandmates need to join from other devices.
 
 ### Screens
 
@@ -183,6 +186,13 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
 - **Embedded Android host.** The Capacitor app's `LanRelayPlugin` starts the same relay
   in-process, serves the app from `assets/public`, defaults to LAN hosting, and reports
   the phone's LAN address to the UI.
+- **Mobile-first setup.** Relay-served pages and the Android app default to LAN hosting,
+  show a compact connection card (ready / unreachable / embedded), put the host CTA
+  before the room code, and offer a scan-first join screen. With no bandmates connected,
+  the host stage shows **Invite** and **Test this room**.
+- **In-app self-test.** `RelayTest` opens a hidden client against the live room and
+  checks the relay (including the phone's LAN address), WebSocket/handshake, host
+  welcome, clock round trip and live snapshot — no second phone needed.
 
 ### Setlist and transition state machine
 
@@ -316,7 +326,7 @@ covers offline sharing today. A cloud sync adapter must never block `HostEngine`
 ## Verification
 
 ```bash
-npm test              # 45 unit + integration tests
+npm test              # 49 unit + integration tests
 npm run typecheck
 npm run build
 npm run test:relay    # spawns the real relay; checks handshake/routing/disconnect
@@ -352,13 +362,16 @@ npm run host          # build if needed, serve + relay, print LAN QR codes
   reloads from the service worker, hosts a room and checks that a second offline tab can
   join and follow a live BPM edit.
 
-Last verified in this repo: typecheck clean, 45/45 tests, production build OK, relay
+Last verified in this repo: typecheck clean, 49/49 tests, production build OK, relay
 smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
-scanner overlay opened with camera/photo fallback, `npm run host` started the relay and
-printed a terminal QR for each LAN address, `npm run test:native` served `dist/` and
-passed the full host/client handshake on the JVM, a debug APK built successfully against
+scanner overlay opened with camera/photo fallback, the in-app self-test passed on both
+the same-device channel and a real LAN relay (relay + LAN address + host welcome + pong
++ live snapshot), `npm run host` started the relay and printed a terminal QR for each
+LAN address, `npm run test:native` served `dist/` and passed the full host/client
+handshake on the JVM, mobile 390×844 host/join screenshots rendered correctly, a debug
+APK built successfully against
 compileSdk 37 with `LanRelayPlugin` + `LanRelayServer` in the dex, and a full offline
 reload + host/client sync PASS with the network disabled at the browser level. The APK
 was build-verified and statically inspected; it has not been run on a physical phone in

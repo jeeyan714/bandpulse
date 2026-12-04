@@ -164,8 +164,13 @@ export class WebSocketTransport implements Transport {
  */
 export function defaultRelayUrl(location: Location = window.location): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  if (location.port === '8787') return `${protocol}//${location.host}`;
   if (location.protocol === 'https:') return '';
-  const host = location.hostname || 'localhost';
-  return `${protocol}//${host}:8787`;
+  if (!location.host) return `${protocol}//localhost:8787`;
+  // Vite dev/preview are not the relay; everything else that serves this app
+  // over http (the relay itself, or `npm run host` on a custom PORT) can use
+  // the same origin.
+  if (location.port === '5173' || location.port === '4173') {
+    return `${protocol}//${location.hostname || 'localhost'}:8787`;
+  }
+  return `${protocol}//${location.host}`;
 }

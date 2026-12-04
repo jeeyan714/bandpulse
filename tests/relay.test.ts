@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { defaultRelayUrl } from '../src/transport/websocket-transport';
 import { isRelayUsable, relayUrlProblem } from '../src/ui/relay';
+
+function location(overrides: Partial<Location>): Location {
+  return {
+    protocol: 'http:',
+    hostname: '192.168.1.5',
+    host: '192.168.1.5:8787',
+    port: '8787',
+    ...overrides,
+  } as Location;
+}
 
 describe('relay URL validation', () => {
   it('accepts ws:// from an http page', () => {
@@ -21,5 +32,30 @@ describe('relay URL validation', () => {
   it('rejects empty and non-websocket addresses', () => {
     expect(relayUrlProblem('', 'http:')).toContain('Enter');
     expect(relayUrlProblem('http://192.168.1.5:8787', 'http:')).toContain('ws://');
+  });
+});
+
+describe('default relay address', () => {
+  it('uses the current origin when the relay serves the app on a custom port', () => {
+    expect(defaultRelayUrl(location({ host: '192.168.1.5:8790', port: '8790' }))).toBe(
+      'ws://192.168.1.5:8790',
+    );
+  });
+
+  it('guesses 8787 from the Vite dev server', () => {
+    expect(defaultRelayUrl(location({ host: 'localhost:5173', port: '5173', hostname: 'localhost' }))).toBe(
+      'ws://localhost:8787',
+    );
+    expect(defaultRelayUrl(location({ host: 'localhost:4173', port: '4173', hostname: 'localhost' }))).toBe(
+      'ws://localhost:8787',
+    );
+  });
+
+  it('asks for a relay address on an HTTPS page', () => {
+    expect(defaultRelayUrl(location({ protocol: 'https:', host: 'bandpulse.example', port: '' }))).toBe('');
+  });
+
+  it('falls back to localhost without a host', () => {
+    expect(defaultRelayUrl(location({ host: '', port: '' }))).toBe('ws://localhost:8787');
   });
 });

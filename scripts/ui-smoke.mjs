@@ -115,6 +115,16 @@ async function cdpSetMobile(cdp) {
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 }
 
+async function cdpSetDesktop(cdp) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 1000,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+}
+
 async function openPage(url) {
   const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent(url)}`, {
     method: 'PUT',
@@ -157,8 +167,37 @@ async function main() {
   await waitFor('home render', async () => evaluate(host, `!!document.querySelector('.console-panel')`));
   await screenshot(host, LAN ? '01-home-lan.png' : '01-home.png');
 
+  if (!LAN) {
+    // A page served by the relay defaults to LAN; this branch keeps the
+    // same-device coverage deterministic.
+    const opened = await evaluate(
+      host,
+      `(() => {
+        const button = document.querySelector('.connection-card .text-button');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`,
+    );
+    if (opened) {
+      await delay(120);
+      await evaluate(host, clickByText('same device', '.transport-advanced .segmented button'));
+      await delay(120);
+    }
+  }
+
   if (LAN) {
-    await evaluate(host, clickByText('hotspot / lan'));
+    await evaluate(
+      host,
+      `(() => {
+        const button = document.querySelector('.connection-card .text-button');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`,
+    );
+    await delay(120);
+    await evaluate(host, clickByText('hotspot / lan', '.transport-advanced .segmented button'));
     await delay(150);
     await evaluate(
       host,
@@ -187,6 +226,11 @@ async function main() {
   await waitFor('host stage', async () => evaluate(host, `!!document.querySelector('.bpm-value')`));
   await delay(600);
   await screenshot(host, '02-host-ready.png');
+  await cdpSetMobile(host);
+  await delay(350);
+  await screenshot(host, '02b-host-ready-mobile.png');
+  await cdpSetDesktop(host);
+  await delay(250);
 
   const started = await evaluate(host, clickByText('start click'));
   if (!started) throw new Error('Start click button not found');
@@ -195,6 +239,22 @@ async function main() {
 
   const hostBpm = await evaluate(host, readText('.bpm-value'));
   console.log(`  host BPM after start: ${hostBpm}`);
+
+  const invited = await evaluate(host, clickByText('invite'));
+  if (!invited) throw new Error('Invite button not found');
+  await waitFor('pairing QR', async () => evaluate(host, `!!document.querySelector('.pairing-card .qr-image')`));
+  const testing = await evaluate(host, clickByText('test connection', '.pairing-actions button'));
+  if (!testing) throw new Error('Test connection button not found');
+  await waitFor(
+    'self-test passes',
+    async () =>
+      evaluate(host, `document.querySelector('.test-summary')?.classList.contains('pass') === true`),
+    20000,
+  );
+  console.log('  in-app self-test: relay, host handshake, clock and live state PASS');
+  await screenshot(host, '03c-self-test.png');
+  await evaluate(host, clickByText('close', '.test-actions button'));
+  await delay(200);
 
   await evaluate(host, `document.querySelector('button[aria-label="Switch to light mode"]')?.click()`);
   await waitFor('light host stage', async () =>
@@ -231,6 +291,11 @@ async function main() {
   const client = await openPage(joinUrl);
   await waitFor('join form', async () => evaluate(client, `!!document.querySelector('.console-panel')`));
   await screenshot(client, '04-client-join.png');
+  await cdpSetMobile(client);
+  await delay(350);
+  await screenshot(client, '04b-client-join-mobile.png');
+  await cdpSetDesktop(client);
+  await delay(250);
 
   if (LAN) {
     await evaluate(client, clickByText('find rooms'));
