@@ -194,7 +194,7 @@ export class ClientSession {
         const previousOffset = this.clock.offset;
         this.clock.addSample(message.t0, message.t1, performance.now());
         this.patch({ metrics: this.metrics(), awaitingSync: !this.clock.isSynced });
-        if (this.clock.isSynced && Math.abs(this.clock.offset - previousOffset) > 6) {
+        if (this.clock.isSynced && Math.abs(this.clock.offset - previousOffset) > 20) {
           this.engine.resync();
         }
         if (this.clock.isSynced) {

@@ -11,13 +11,10 @@ import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.os.Process;
 
 import androidx.core.app.NotificationCompat;
 
 import com.bandpulse.app.MainActivity;
-
-import java.util.Arrays;
 
 /**
  * Foreground playback service for the Android host. The web engine hands the
@@ -45,16 +42,13 @@ public class MetronomePlaybackService extends Service {
     private static final String CHANNEL_ID = "bandpulse-playback";
     private static final int NOTIFICATION_ID = 0xBA7D;
     private static final int SAMPLE_RATE = 48_000;
-    private static final int BUFFER_FRAMES = 1_024;
     private static final int ACCENT = 0;
     private static final int BEAT = 1;
     private static final int SUB = 2;
 
     private final Object engineLock = new Object();
     private volatile Config config;
-    private volatile boolean running;
     private volatile AudioTrack audioTrack;
-    private Thread engineThread;
     private PowerManager.WakeLock wakeLock;
     private String currentSound = "";
     private float[] accentClick;
@@ -131,10 +125,10 @@ public class MetronomePlaybackService extends Service {
 
         startForeground(NOTIFICATION_ID, buildNotification(next.title));
         acquireWakeLock();
-        if (ACTION_START.equals(action) || engineThread == null) {
+        if (ACTION_START.equals(action) || audioTrack == null) {
             startEngine(next);
         } else {
-            config = next;
+            updateEngine(next);
         }
         return START_NOT_STICKY;
     }
@@ -212,39 +206,49 @@ public class MetronomePlaybackService extends Service {
         synchronized (engineLock) {
             stopEngineLocked();
             config = next;
-            running = true;
-            engineThread = new Thread(this::audioLoop, "BandPulseMetronome");
-            engineThread.start();
+            buildTrack(next);
+        }
+    }
+
+    private void updateEngine(Config next) {
+        synchronized (engineLock) {
+            Config previous = config;
+            boolean soundChanged = previous == null || !previous.sound.equals(next.sound);
+            boolean timingChanged =
+                previous == null ||
+                previous.bpm != next.bpm ||
+                previous.beatsPerBar != next.beatsPerBar ||
+                previous.subdivision != next.subdivision ||
+                previous.denominator != next.denominator;
+            config = next;
+            if (audioTrack == null || soundChanged || timingChanged) {
+                stopEngineLocked();
+                buildTrack(next);
+            } else {
+                audioTrack.setVolume(next.volume);
+            }
         }
     }
 
     private void stopEngineLocked() {
-        running = false;
         AudioTrack track = audioTrack;
+        audioTrack = null;
         if (track != null) {
             try {
                 track.pause();
+            } catch (Exception ignored) {
+                // Already stopped.
+            }
+            try {
                 track.flush();
             } catch (Exception ignored) {
-                // The track may already be released.
+                // Already flushed.
             }
-        }
-        Thread thread = engineThread;
-        engineThread = null;
-        if (thread != null) {
-            try {
-                thread.join(500);
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        if (track != null) {
             try {
                 track.release();
             } catch (Exception ignored) {
                 // Already released.
             }
-            audioTrack = null;
         }
     }
 
@@ -259,20 +263,48 @@ public class MetronomePlaybackService extends Service {
         stopSelf();
     }
 
-    private void audioLoop() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+    /**
+     * Builds one count-in + one bar as a static PCM buffer and loops it on the
+     * AudioTrack hardware. Unlike a streaming writer this cannot underrun when
+     * the app/main thread is briefly busy, which was the source of random
+     * dropped/glitched clicks.
+     */
+    private void buildTrack(Config program) {
+        ensureClicks(program.sound);
+        double tickSamples = samplesPerTick(program);
+        int barTicks = Math.max(1, program.beatsPerBar * program.subdivision);
+        int preTicks = program.startTick < 0 ? -program.startTick : 0;
+        int firstTick = program.startTick;
+        long delaySamples = Math.round((program.startDelayMs / 1000.0) * SAMPLE_RATE);
+        long loopStart = delaySamples + Math.round(preTicks * tickSamples);
+        long loopEnd = loopStart + Math.round(barTicks * tickSamples);
+        // A bar larger than this would be pathological (minutes long) and
+        // exhaust the process; fail closed instead of allocating it.
+        if (loopEnd <= loopStart || loopEnd > 8_000_000L) return;
+
+        float[] mix = new float[(int) loopEnd];
+        int totalTicks = preTicks + barTicks;
+        for (int i = 0; i < totalTicks; i += 1) {
+            int tick = firstTick + i;
+            long offset = delaySamples + Math.round(i * tickSamples);
+            boolean loopTick = i >= preTicks;
+            int kind = clickKind(tick, program);
+            float[] click = kind == ACCENT ? accentClick : kind == SUB ? subClick : beatClick;
+            mixClick(mix, offset, click, loopStart, loopEnd, loopTick);
+        }
+
+        short[] pcm = new short[mix.length];
+        for (int i = 0; i < mix.length; i += 1) {
+            float value = Math.max(-1f, Math.min(1f, mix[i]));
+            pcm[i] = (short) (value * 32767f);
+        }
+
         int minBytes = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT
         );
-        // Keep a few chunks of headroom so a briefly busy main thread cannot
-        // starve the audio device and produce a missing/glitched click.
-        int bufferBytes = Math.max(minBytes, BUFFER_FRAMES * 2 * 3);
-        Config initial = config;
-        if (initial == null) return;
-        ensureClicks(initial.sound);
-
+        int bufferBytes = Math.max(minBytes, pcm.length * 2);
         AudioTrack track;
         try {
             track = new AudioTrack.Builder()
@@ -290,78 +322,24 @@ public class MetronomePlaybackService extends Service {
                         .build()
                 )
                 .setBufferSizeInBytes(bufferBytes)
-                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setTransferMode(AudioTrack.MODE_STATIC)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .build();
+            int written = track.write(pcm, 0, pcm.length);
+            if (written < 0) {
+                track.release();
+                return;
+            }
+            track.setLoopPoints((int) loopStart, (int) loopEnd, -1);
+            // Start at the beginning so a count-in (before loopStart) plays
+            // once; subsequent passes loop only the bar.
+            track.setPlaybackHeadPosition(0);
+            track.setVolume(program.volume);
             track.play();
         } catch (Exception error) {
-            stopSelf();
             return;
         }
         audioTrack = track;
-
-        float[] mix = new float[BUFFER_FRAMES];
-        short[] pcm = new short[BUFFER_FRAMES];
-        long writtenSamples = 0;
-        Config program = initial;
-        int tickIndex = program.startTick;
-        double nextTickSample = (program.startDelayMs / 1000.0) * SAMPLE_RATE;
-        boolean finished = false;
-        long finishedAtSample = Long.MAX_VALUE;
-
-        while (running) {
-            Config current = config;
-            if (current != null) {
-                program = current;
-            }
-            if (!program.sound.equals(currentSound)) {
-                ensureClicks(program.sound);
-            }
-            double samplesPerTick = samplesPerTick(program);
-            Arrays.fill(mix, 0f);
-
-            while (!finished && nextTickSample < writtenSamples + BUFFER_FRAMES) {
-                int offset = (int) Math.round(nextTickSample - writtenSamples);
-                int kind = clickKind(tickIndex, program);
-                if (offset >= 0 && offset < BUFFER_FRAMES) {
-                    mixClick(mix, offset, kind == ACCENT ? accentClick : kind == SUB ? subClick : beatClick, program.volume);
-                }
-                tickIndex += 1;
-                if (program.totalTicks > 0 && tickIndex >= program.totalTicks) {
-                    finished = true;
-                    finishedAtSample = writtenSamples + BUFFER_FRAMES + SAMPLE_RATE / 5L;
-                    break;
-                }
-                nextTickSample += samplesPerTick;
-            }
-
-            for (int i = 0; i < BUFFER_FRAMES; i += 1) {
-                float value = Math.max(-1f, Math.min(1f, mix[i]));
-                pcm[i] = (short) (value * 32767f);
-            }
-            int written = track.write(pcm, 0, pcm.length);
-            if (written < 0) break;
-            writtenSamples += BUFFER_FRAMES;
-
-            if (finished && writtenSamples >= finishedAtSample) {
-                break;
-            }
-        }
-
-        try {
-            track.stop();
-            track.release();
-        } catch (Exception ignored) {
-            // Already stopped.
-        }
-        if (audioTrack == track) audioTrack = null;
-
-        if (finished && running) {
-            running = false;
-            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
-        }
     }
 
     private double samplesPerTick(Config program) {
@@ -375,11 +353,24 @@ public class MetronomePlaybackService extends Service {
         return BEAT;
     }
 
-    private void mixClick(float[] mix, int offset, float[] click, float volume) {
+    private void mixClick(
+        float[] mix,
+        long offset,
+        float[] click,
+        long loopStart,
+        long loopEnd,
+        boolean loopTick
+    ) {
         if (click == null) return;
-        int count = Math.min(click.length, mix.length - offset);
-        for (int i = 0; i < count; i += 1) {
-            mix[offset + i] += click[i] * volume;
+        for (int i = 0; i < click.length; i += 1) {
+            long index = offset + i;
+            if (index < 0) continue;
+            if (loopTick && index >= loopEnd) {
+                index = loopStart + (index - loopEnd);
+                if (index < loopStart || index >= loopEnd) continue;
+            }
+            if (index >= mix.length) continue;
+            mix[(int) index] += click[i];
         }
     }
 

@@ -265,6 +265,31 @@ async function main() {
   await screenshot(host, '01b-home-light.png');
   await chooseTheme('Dark');
 
+  // Free play is the default; the BPM assertions below use the demo setlist.
+  const setlistOpened = await evaluate(
+    host,
+    `(() => {
+      const trigger = document.querySelector('.home-main .dropdown-trigger');
+      if (!trigger) return false;
+      trigger.click();
+      return true;
+    })()`,
+  );
+  if (setlistOpened) {
+    await delay(150);
+    await evaluate(
+      host,
+      `(() => {
+        const option = [...document.querySelectorAll('.dropdown-option')].find((item) =>
+          item.textContent.includes('Saturday Night'),
+        );
+        option?.click();
+        return !!option;
+      })()`,
+    );
+    await delay(150);
+  }
+
   const launched = await evaluate(host, clickByText('open host stage'));
   if (!launched) throw new Error('Host stage button not found');
   await waitFor('host stage', async () => evaluate(host, `!!document.querySelector('.bpm-value')`));

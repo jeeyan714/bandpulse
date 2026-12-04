@@ -82,7 +82,9 @@ export function HomeScreen({
   const autoLan = settings.transport === 'lan' || nativeApp || servedByRelay;
   const [hostTransport, setHostTransport] = useState<'local' | 'lan'>(autoLan ? 'lan' : 'local');
   const [relayUrl, setRelayUrl] = useState(prefillRelay || settings.relayUrl || defaultRelayUrl());
-  const [setlistId, setSetlistId] = useState<string>(setlists[0]?.id ?? '');
+  // Start in free play: a fresh host gets one continuous tempo instead of
+  // immediately inheriting the demo setlist's auto-advance gaps.
+  const [setlistId, setSetlistId] = useState<string>('');
   const [roomKey, setRoomKey] = useState(0);
   const roomCode = useMemo(() => makeRoomCode(4), [roomKey]);
   const [joinCode, setJoinCode] = useState(prefillCode);

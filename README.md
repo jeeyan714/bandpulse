@@ -24,7 +24,8 @@ npm run dev
 
 Open <http://localhost:5173>:
 
-1. **Host a room** → choose a setlist → **Open host stage** → **Start click**.
+1. **Host a room** → leave **Free play** or choose a setlist → **Open host stage** →
+   **Start click**.
 2. In the host stage, tap **Invite → Test connection** (or **Test this room** on the
    setup strip). A hidden client checks the relay, host handshake, clock and live state
    without needing a second phone.
@@ -236,9 +237,10 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   between the app bar and bottom navigation.
 - **Click resilience.** The Web Audio lookahead is 300 ms with a late-tick grace window,
   so a briefly busy main thread plays a late tick instead of dropping it. The audio
-  context resumes on focus/visibility/first tap, clients re-seat after a material clock
-  correction, and the Android AudioTrack gets extra buffer headroom plus low-latency
-  mode.
+  context resumes on focus/visibility/first tap, and clients re-seat after a material
+  clock correction. The Android host now renders a count-in + one bar into a **static
+  AudioTrack loop** instead of streaming buffers, so a busy main thread cannot underrun
+  the audio device.
 - **Branded launcher/PWA icon.** A flat metronome mark (off-white body, accent pendulum)
   is used for the Android adaptive icon, splash screens and the PWA manifest.
 - **Live-edit timing fix.** When BPM, meter or subdivision changes, the old Web Audio
@@ -441,7 +443,9 @@ bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, acce
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
 the version footer rendered, the host minimised into the docked mini-player and stopped
 from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches the
-header, the generated launcher/PWA icon was inspected, and a debug APK built successfully against
+header, Free play is the default host program, the Android host compiled with the static
+one-bar AudioTrack loop, the generated launcher/PWA icon was inspected, and a debug APK
+built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
@@ -485,6 +489,10 @@ screen-off click timing still needs an on-device check.
 - **Background browser audio:** the Android host's foreground service is the reliable
   screen-off path. A PWA/browser tab or an Android *client* still relies on Web Audio and
   can be throttled when hidden; keep it visible or use headphones with the host.
+- **Auto-advance gaps are silent by design.** A setlist with *Auto advance* and a gap
+  stops the click between songs, then count-ins/restarts. Choose **Hold for cue** (or set
+  the gap to 0) if you want an unbroken click. The Home form now defaults to **Free
+  play** so a fresh host is continuous.
 - **Clock sync quality** is shown as RTT on the client. Very congested Wi-Fi or a host
   under heavy CPU load can increase jitter; the lookahead queue still prevents
   cumulative drift but may reduce sync precision.
