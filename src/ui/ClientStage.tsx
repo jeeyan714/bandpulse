@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { SessionConfig } from '../App';
 import type { ClickPlayer } from '../core/audio/click-player';
+import { runAutoCalibration } from '../core/audio/calibration-runner';
 import { ClientSession } from '../core/session/client-session';
 import type { ConnectionState } from '../core/sync/protocol';
 import {
@@ -54,6 +55,9 @@ export function ClientStage({
   const hostNow = useCallback(() => session.hostNow(), [session]);
   const clock = useStageClock(state.snapshot, hostNow);
   const [enabling, setEnabling] = useState(false);
+  const [calibrating, setCalibrating] = useState(false);
+  const [calibrationStatus, setCalibrationStatus] = useState('');
+  const [calibrationError, setCalibrationError] = useState('');
 
   useEffect(() => {
     session.start();
@@ -73,6 +77,36 @@ export function ClientStage({
   const snapshot = state.snapshot;
   const song = snapshot?.song ?? null;
   const connection = state.connection;
+
+  const calibrate = async () => {
+    if (!snapshot || !audioReady) return;
+    setCalibrating(true);
+    setCalibrationError('');
+    setCalibrationStatus('Starting…');
+    try {
+      const result = await runAutoCalibration({
+        player,
+        session,
+        snapshot,
+        currentDelayMs: delayMs,
+        volume,
+        onStatus: setCalibrationStatus,
+      });
+      onDelayMs(result.totalMs);
+      setCalibrationStatus(
+        result.clientOnsets === 0
+          ? 'No timing difference detected. Use speakers if this device’s click was silent.'
+          : `Measured ${formatMs(result.correctionMs)} ms correction. Total ${formatMs(result.totalMs)} ms.`,
+      );
+    } catch (error) {
+      setCalibrationStatus('');
+      setCalibrationError(
+        error instanceof Error ? error.message : 'Automatic calibration failed.',
+      );
+    } finally {
+      setCalibrating(false);
+    }
+  };
 
   return (
     <div className="stage client-stage">
@@ -213,32 +247,51 @@ export function ClientStage({
                 <div className="client-delay">
                   <div className="client-delay-head">
                     <strong>Sync offset</strong>
-                    <span>{delayMs > 0 ? '+' : ''}{delayMs} ms</span>
+                    <DelayInput value={delayMs} disabled={calibrating} onCommit={onDelayMs} />
                   </div>
                   <div className="client-delay-controls">
                     <button
                       className="secondary-button"
                       onClick={() => onDelayMs(delayMs - 10)}
+                      disabled={calibrating}
                       aria-label="Delay clicks 10 milliseconds less"
                     >
                       −10
                     </button>
                     <input
                       type="range"
-                      min={-200}
-                      max={300}
+                      min={-400}
+                      max={400}
                       step={1}
                       value={delayMs}
                       onChange={(event) => onDelayMs(Number(event.target.value))}
+                      disabled={calibrating}
                       aria-label="Client sync offset in milliseconds"
                     />
                     <button
                       className="secondary-button"
                       onClick={() => onDelayMs(delayMs + 10)}
+                      disabled={calibrating}
                       aria-label="Delay clicks 10 milliseconds more"
                     >
                       +10
                     </button>
+                  </div>
+                  <div className="client-calibrate">
+                    <button
+                      className="secondary-button"
+                      onClick={() => void calibrate()}
+                      disabled={calibrating || !audioReady}
+                    >
+                      {calibrating ? 'Listening…' : 'Auto calibrate'}
+                    </button>
+                    <span
+                      className={`client-calibrate-note ${calibrationError ? 'error' : ''}`}
+                    >
+                      {calibrationError ||
+                        calibrationStatus ||
+                        'Uses the microphone to match the host’s audible click. Keep both speakers audible.'}
+                    </span>
                   </div>
                   <p>
                     Adjust until this device’s click lands with the host. Negative plays
@@ -286,6 +339,60 @@ export function ClientStage({
       </footer>
     </div>
   );
+}
+
+function DelayInput({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: number;
+  disabled?: boolean;
+  onCommit: (value: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (!editing) setText(String(value));
+  }, [value, editing]);
+
+  const commit = () => {
+    const parsed = Number(text);
+    if (Number.isFinite(parsed)) {
+      onCommit(Math.max(-400, Math.min(400, Math.round(parsed))));
+    } else {
+      setText(String(value));
+    }
+  };
+
+  return (
+    <span className="client-delay-value">
+      <input
+        type="text"
+        inputMode="numeric"
+        value={text}
+        disabled={disabled}
+        onFocus={() => setEditing(true)}
+        onChange={(event) =>
+          setText(event.target.value.replace(/[^0-9+-]/g, '').slice(0, 5))
+        }
+        onBlur={() => {
+          setEditing(false);
+          commit();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+        aria-label="Sync offset in milliseconds"
+      />
+      <span>ms</span>
+    </span>
+  );
+}
+
+function formatMs(value: number): string {
+  return `${value > 0 ? '+' : ''}${value}`;
 }
 
 function connectionLabel(state: ConnectionState, kind: 'local' | 'lan'): string {

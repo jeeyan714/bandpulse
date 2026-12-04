@@ -56,6 +56,8 @@ export class ClickPlayer {
   private buffers = new Map<ClickSound, Record<ClickKind, AudioBuffer>>();
   private active = new Set<AudioBufferSourceNode>();
   private sound: ClickSound = 'classic';
+  private volumeLevel = 0.9;
+  private muted = false;
 
   get ready(): boolean {
     return this.ctx !== null && this.ctx.state === 'running';
@@ -134,7 +136,7 @@ export class ClickPlayer {
       const ctx = new Ctor({ latencyHint: 'interactive' });
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = 0.9;
+      this.master.gain.value = this.muted ? 0 : this.volumeLevel;
       this.master.connect(ctx.destination);
       this.buffers.clear();
       this.ensureBuffers(this.sound);
@@ -145,8 +147,26 @@ export class ClickPlayer {
     }
   }
 
+  get volume(): number {
+    return this.volumeLevel;
+  }
+
   setVolume(value: number): void {
-    if (this.master) this.master.gain.value = Math.max(0, Math.min(1, value));
+    this.volumeLevel = Math.max(0, Math.min(1, value));
+    if (this.master) {
+      this.master.gain.value = this.muted ? 0 : this.volumeLevel;
+    }
+  }
+
+  /**
+   * Temporarily silences this device while keeping its scheduler running.
+   * Used by auto calibration for the host-only reference section.
+   */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.master) {
+      this.master.gain.value = muted ? 0 : this.volumeLevel;
+    }
   }
 
   /** `when` is an absolute AudioContext time in seconds. */

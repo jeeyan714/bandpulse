@@ -353,7 +353,10 @@ export function App() {
           onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
           delayMs={settings.clientDelayMs}
           onDelayMs={(clientDelayMs) =>
-            setSettings((current) => ({ ...current, clientDelayMs }))
+            setSettings((current) => ({
+              ...current,
+              clientDelayMs: Math.max(-400, Math.min(400, Math.round(clientDelayMs))),
+            }))
           }
         />
       )}

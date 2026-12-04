@@ -120,7 +120,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.0.2-release.apk`.
+is `BandPulse-1.0.3-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -255,11 +255,13 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   instant rejoin. The host relay starts only when the host stage opens, so a client or a
   parallel app instance cannot steal port 8787. The host QR/link is built directly from
   the relay plugin’s detected Wi-Fi address.
-- **Per-device sync calibration.** The client stage has a **Sync offset** control
-  (− earlier, + later). It shifts only this device’s scheduled clicks, compensates for
-  different audio output latencies, and is saved locally. It cannot make two independent
-  outputs sample-locked: Bluetooth adds 100–300 ms, and two apps sharing one speaker will
-  always need one output muted or carefully calibrated.
+- **Per-device sync calibration.** The client stage has a **Sync offset** control with a
+  typed millisecond field, ±10 ms nudges and a slider (− earlier, + later). It shifts only
+  this device’s scheduled clicks and is saved locally. **Auto calibrate** records the
+  host-only click, then blends in this device’s click on the same microphone timeline and
+  measures the difference against the host’s beat grid; the microphone input latency
+  cancels out. Best on the same phone/speakers or devices side by side. Bluetooth and
+  headphones can invalidate the acoustic measurement — type the offset instead.
 - **Click resilience.** The Web Audio lookahead is 300 ms with a late-tick grace window,
   so a briefly busy main thread plays a late tick instead of dropping it. The audio
   context resumes on focus/visibility/first tap, and clients re-seat after a material
@@ -422,7 +424,7 @@ covers offline sharing today. A cloud sync adapter must never block `HostEngine`
 ## Verification
 
 ```bash
-npm test              # 51 unit + integration tests
+npm test              # 57 unit + integration tests
 npm run typecheck
 npm run build
 npm run test:relay    # spawns the real relay; checks handshake/routing/disconnect
@@ -458,7 +460,7 @@ npm run host          # build if needed, serve + relay, print LAN QR codes
   reloads from the service worker, hosts a room and checks that a second offline tab can
   join and follow a live BPM edit.
 
-Last verified in this repo: typecheck clean, 51/51 tests, production build OK, relay
+Last verified in this repo: typecheck clean, 57/57 tests, production build OK, relay
 smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
@@ -470,13 +472,15 @@ LAN address, `npm run test:native` served `dist/` and passed the full host/clien
 handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.0.2 version footer rendered, the client stage showed the Sync offset control,
+the v1.0.3 version footer rendered, the client stage showed the typed/slider Sync offset and
+Auto calibrate controls, the synthetic click-calibration tests recovered late/early/aligned
+offsets and ignored subdivision pips,
 the host minimised into the docked mini-player and stopped
 from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches the
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 4, R8-minified) built successfully against
+and a signed release APK (versionCode 5, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
@@ -485,8 +489,9 @@ compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 with the network disabled at the browser level. The APK was build-verified and statically
 inspected; it has not been run on a physical phone in this environment, so R8-minified
 plugin loading, the native join-address defaults, the camera permission and screen-off
-click timing still need an on-device check. The client sync offset itself is unit-tested
-at the scheduler level.
+click timing still need an on-device check. The scheduler offset and the acoustic onset
+detector/measurement are unit-tested; the microphone capture and permission prompt still
+need a real-phone check.
 
 ---
 
@@ -514,7 +519,12 @@ at the scheduler level.
 - **Notification permission:** the Android shell requests notification permission at
   launch through the `Permissions` plugin so the playback notification can appear. If it
   is denied, the foreground service can still run but Android may hide the ongoing
-  notification. Camera permission is requested by the WebView when the QR scanner opens.
+  notification. Camera and microphone permissions are requested by the WebView when the
+  QR scanner or **Auto calibrate** opens. If the microphone is denied, type the offset.
+- **Auto calibration acoustics:** the microphone must hear the host and this device on
+  speakers (not headphones), at similar volumes. Keep the devices close; on separate
+  devices the air path biases the measurement. Bluetooth output adds 100–300 ms and can
+  fall outside what the acoustic measurement can resolve.
 - **Doubled click / kick-like sound:** if the host and a client play through the same
   speaker, their slightly different output latencies phase-cancel into a low thump. The
   app now stops the host when joining a client room on the same device and no longer
