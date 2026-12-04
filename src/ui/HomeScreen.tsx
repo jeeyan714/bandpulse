@@ -275,6 +275,18 @@ export function HomeScreen({
         }
       }
 
+      // The relay can answer a moment before the host session announces its
+      // room. Give it one short retry before showing "no room yet".
+      if (answered && found.length === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        try {
+          const retry = await queryRelayRooms(answered);
+          if (retry.length > 0) found = retry;
+        } catch {
+          // Keep the no-room message below.
+        }
+      }
+
       if (answered) setJoinRelayUrl(answered);
       setRooms(found);
       if (found.length === 1) {
