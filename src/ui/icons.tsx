@@ -207,6 +207,18 @@ export function SunIcon(props: IconProps) {
   );
 }
 
+export function PaletteIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3a9 9 0 1 0 0 18h1.4a2.1 2.1 0 0 0 1.5-3.6 1.6 1.6 0 0 1 1.2-2.7h2.3A4.6 4.6 0 0 0 23 10.1C23 6.2 18.1 3 12 3Z" />
+      <circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10.5" cy="6.8" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15.2" cy="7.2" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="6.8" cy="14.6" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function MoonIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

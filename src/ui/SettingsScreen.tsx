@@ -1,7 +1,14 @@
 import type { AppSettings, ClickSound } from '../core/types';
 import { ACCENT_OPTIONS, CLICK_SOUND_OPTIONS } from '../core/types';
 import { Dropdown } from './Dropdown';
-import { ArrowLeftIcon, MoonIcon, MusicIcon, SoundIcon, SunIcon } from './icons';
+import {
+  ArrowLeftIcon,
+  MoonIcon,
+  PaletteIcon,
+  SoundIcon,
+  SunIcon,
+  UsersIcon,
+} from './icons';
 
 interface Props {
   settings: AppSettings;
@@ -89,7 +96,7 @@ export function SettingsScreen({
 
         <section className="settings-card">
           <div className="settings-card-head">
-            <MusicIcon size={20} />
+            <UsersIcon size={20} />
             <h2>Room</h2>
           </div>
 
@@ -106,6 +113,7 @@ export function SettingsScreen({
 
         <section className="settings-card">
           <div className="settings-card-head">
+            <PaletteIcon size={20} />
             <h2>Appearance</h2>
           </div>
 

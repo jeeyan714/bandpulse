@@ -9,6 +9,12 @@ coverage/
 
 # Local build/install artifacts
 *.apk
+*.aab
+
+# Release signing secrets — never commit these
+android/keystore.properties
+android/*.jks
+android/*.keystore
 
 # Agent/IDE tooling and Python caches (not part of the app)
 .agents/

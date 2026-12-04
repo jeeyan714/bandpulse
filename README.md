@@ -109,15 +109,22 @@ the easiest path; from a terminal:
 ```bash
 npm run cap:sync
 cd android
-./gradlew assembleDebug   # Windows: gradlew.bat assembleDebug
-# APK: android/app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug     # quick local build
+./gradlew assembleRelease   # signed, minified build (Windows: gradlew.bat ...)
+# APKs: android/app/build/outputs/apk/{debug,release}/
 ```
 
-Or open the project in Android Studio with `npm run cap:open` and press Run. The debug APK
-can be copied to the phone and sideloaded (allow installs from unknown sources). It is
-debug-signed, which is fine for bandmates testing; publish with a release keystore later.
-A successful local build leaves the APK at `BandPulse-debug.apk` (and in
-`android/app/build/outputs/apk/debug/`).
+Or open the project in Android Studio with `npm run cap:open` and press Run.
+
+The release build is signed by `android/bandpulse-release.jks` using
+`android/keystore.properties` (both gitignored). **Back those two files up** — losing them
+means you can never update an installed release build. Without `keystore.properties` the
+release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
+is `BandPulse-1.0.0-release.apk`.
+
+A release key differs from the debug key, so Android refuses to install one over the
+other. Uninstall the old debug app first; that also clears its saved setlists, so export
+them from Setlists beforehand.
 
 On launch the app:
 
@@ -192,7 +199,7 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
 - **Clock offset estimation.** Clients send NTP-style `ping`/`pong` samples, keep the
   lowest-RTT sample and median-filter near-best offsets. The client maps host time to
   its own `performance.now()` timeline.
-- **Scheduled audio lookahead.** A 25 ms JS wake-up loop only tops up a 140 ms Web Audio
+- **Scheduled audio lookahead.** A 25 ms JS wake-up loop only tops up a 300 ms Web Audio
   queue. Click times are scheduled on the `AudioContext` clock, so timer jitter never
   becomes rhythmic drift. Accents/downbeats are synthesized locally, fully offline.
 - **Auto-reconnect.** WebSocket transport reconnects with capped exponential backoff.
@@ -212,10 +219,10 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   checks the relay (including the phone's LAN address), WebSocket/handshake, host
   welcome, clock round trip and live snapshot — no second phone needed.
 - **Background click (Android host).** `MetronomePlaybackService` is a `mediaPlayback`
-  foreground service with a partial wake lock. It receives the current tempo program
-  from the host stage and writes a sample-accurate click stream to `AudioTrack`, so the
-  click continues with the screen off. The Android host uses this engine instead of Web
-  Audio; browsers keep the Web Audio scheduler.
+  foreground service with a partial wake lock. It renders the count-in and current bar
+  into one static `AudioTrack` buffer and loops it on the audio hardware, so the click
+  continues with the screen off and cannot underrun. The Android host uses this engine
+  instead of Web Audio; browsers keep the Web Audio scheduler.
 - **Mobile app shell.** Home, Setlists and Settings live behind a safe-area-aware bottom
   tab bar; the marketing hero and desktop chrome are removed on phones. Tab state is kept
   mounted, so visiting Settings or Setlists and returning does not reset the host form.
@@ -235,6 +242,12 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   sit in their own toolbar card instead of touching the header; redundant page labels,
   status copy and the Home footer were removed. The mobile Home console is centred
   between the app bar and bottom navigation.
+- **Spacing and alignment pass.** Mobile page titles share one type scale and header
+  height; inputs, dropdowns and buttons share a 44–48 px control height; card padding,
+  section-heading icons and list gaps follow one rhythm. The song editor keeps reorder
+  and delete controls on the title row, `Add song` no longer wraps, and the client footer
+  splits transport and room actions across two balanced rows. A 390×844 layout audit found
+  no touch targets under 44 px on Home or Settings.
 - **Click resilience.** The Web Audio lookahead is 300 ms with a late-tick grace window,
   so a briefly busy main thread plays a late tick instead of dropping it. The audio
   context resumes on focus/visibility/first tap, and clients re-seat after a material
@@ -444,15 +457,17 @@ switched immediately without a theme toggle, the Mechanical tone appeared in the
 the version footer rendered, the host minimised into the docked mini-player and stopped
 from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches the
 header, Free play is the default host program, the Android host compiled with the static
-one-bar AudioTrack loop, the generated launcher/PWA icon was inspected, and a debug APK
-built successfully against
+one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
+touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
+and a signed release APK (versionCode 2, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
 `POST_NOTIFICATIONS` permissions. A full offline reload + host/client sync also PASSes
-with the network disabled at the browser level. The APK was build-verified and statically
-inspected; it has not been run on a physical phone in this environment, so the
-screen-off click timing still needs an on-device check.
+with the network disabled at the browser level. The APKs were build-verified and statically
+inspected; the release APK has not been run on a physical phone in this environment, so
+R8-minified plugin loading, the camera permission and screen-off click timing still need
+an on-device check.
 
 ---
 

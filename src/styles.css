@@ -252,7 +252,7 @@ button:disabled {
 
 .home-nav-actions {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
 }
 
@@ -260,7 +260,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 12px;
   background: transparent;
   border: 1px solid transparent;
@@ -394,7 +394,7 @@ button:disabled {
 .role-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: 6px;
   padding: 6px;
   background: var(--strip-bg);
   border-bottom: 1px solid var(--line);
@@ -426,7 +426,7 @@ button:disabled {
 
 .field {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
 }
 .field > span,
@@ -439,10 +439,10 @@ button:disabled {
 }
 .field-label {
   display: block;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .field-label.small {
-  margin: 12px 0 6px;
+  margin: 14px 0 8px;
 }
 
 .field input,
@@ -499,7 +499,7 @@ button:disabled {
 .room-code-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .room-code-row .code-input {
   flex: 1;
@@ -518,8 +518,8 @@ button:disabled {
   line-height: 1;
 }
 .text-button {
-  min-height: 34px;
-  padding: 0 4px;
+  min-height: 40px;
+  padding: 0 6px;
   border: 0;
   background: none;
   color: var(--muted);
@@ -550,8 +550,8 @@ button:disabled {
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -564,8 +564,8 @@ button:disabled {
   border-color: var(--line);
 }
 .icon-button.small {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
 }
 .icon-button.danger:hover {
   color: var(--danger);
@@ -681,7 +681,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -701,10 +701,11 @@ button:disabled {
 }
 
 .console-hint {
-  margin: -2px 0 0;
+  margin: 2px 0 0;
   color: var(--muted-2);
   font-size: 11.5px;
-  text-align: center;
+  line-height: 1.5;
+  text-align: left;
 }
 
 .form-error {
@@ -919,8 +920,8 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
-  padding: 0 9px;
+  min-height: 42px;
+  padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg-elevated);
@@ -948,8 +949,9 @@ button:disabled {
 .mini-copy {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -1015,7 +1017,7 @@ button:disabled {
 }
 
 .stage-toggle {
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--accent-line);
   border-radius: 6px;
@@ -2121,9 +2123,9 @@ input[type='range'] {
   position: static;
 }
 .editor-title h1 {
-  margin: 2px 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: clamp(28px, 5vw, 40px);
   font-weight: 600;
   line-height: 1;
   text-transform: uppercase;
@@ -2179,7 +2181,7 @@ input[type='range'] {
 }
 .editor-sidebar ul {
   display: grid;
-  gap: 3px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2188,11 +2190,11 @@ input[type='range'] {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 9px 10px;
+  padding: 10px 12px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   text-align: left;
@@ -2224,7 +2226,7 @@ input[type='range'] {
 }
 .editor-main {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   align-content: start;
   width: 100%;
   max-width: 940px;
@@ -2233,9 +2235,9 @@ input[type='range'] {
 .editor-card {
   display: grid;
   gap: 14px;
-  padding: 18px;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--bg-elevated);
 }
 .setlist-head {
@@ -2285,7 +2287,7 @@ input[type='range'] {
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--bg-elevated);
 }
 .song-editor-top {
@@ -2340,7 +2342,7 @@ input[type='range'] {
 }
 .song-editor-move {
   display: flex;
-  gap: 1px;
+  gap: 4px;
   flex: none;
 }
 .rot-up {
@@ -2400,7 +2402,7 @@ input[type='range'] {
   width: 220px;
 }
 .song-editor-subdivision .segmented button {
-  min-height: 30px;
+  min-height: 34px;
 }
 .song-notes {
   width: 100%;
@@ -3352,9 +3354,9 @@ html[data-reduced-motion='true'] *::after {
 }
 
 .app-header h1 {
-  margin: 2px 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(34px, 6vw, 48px);
+  font-size: clamp(28px, 5vw, 40px);
   font-weight: 600;
   line-height: 1;
   text-transform: uppercase;
@@ -3366,12 +3368,12 @@ html[data-reduced-motion='true'] *::after {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 0 max(18px, var(--safe-right)) 32px max(18px, var(--safe-left));
+  padding: 6px max(18px, var(--safe-right)) 32px max(18px, var(--safe-left));
 }
 
 .settings-card {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -3391,6 +3393,7 @@ html[data-reduced-motion='true'] *::after {
   font-family: var(--font-display);
   font-size: 24px;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
@@ -3450,7 +3453,7 @@ html[data-reduced-motion='true'] *::after {
 
 .settings-field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .settings-field > span {
@@ -3603,7 +3606,7 @@ html[data-reduced-motion='true'] *::after {
     z-index: 60;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
+    gap: 6px;
     padding: 6px max(8px, var(--safe-right)) max(6px, var(--safe-bottom))
       max(8px, var(--safe-left));
     border-top: 1px solid var(--line);
@@ -3684,7 +3687,7 @@ html[data-reduced-motion='true'] *::after {
   .editor-sidebar ul {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 8px;
     overflow: visible;
   }
 
@@ -3787,9 +3790,9 @@ html[data-reduced-motion='true'] *::after {
 }
 
 .dropdown.compact .dropdown-trigger {
-  min-height: 36px;
-  padding: 0 9px;
-  font-size: 12px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 13px;
 }
 
 .dropdown.compact .dropdown-menu {
@@ -3806,7 +3809,7 @@ html[data-reduced-motion='true'] *::after {
 }
 
 .signature-row .dropdown-trigger {
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 8px;
   font-size: 13px;
 }
@@ -3816,13 +3819,13 @@ html[data-reduced-motion='true'] *::after {
 }
 
 .signature-inline .dropdown-trigger {
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 8px;
   font-size: 13px;
 }
 
 .tone-field .dropdown-trigger {
-  min-height: 38px;
+  min-height: 40px;
   font-size: 13px;
 }
 
@@ -4203,5 +4206,212 @@ body {
 
   .console-panel {
     margin-block: auto;
+  }
+}
+
+/* ------------------------------------------------------- spacing polish */
+
+@media (max-width: 760px) {
+  /* One header height across Home, Setlists and Settings keeps the page
+     titles on the same baseline when switching tabs. */
+  .home-nav,
+  .app-header,
+  .stage-top.editor-top {
+    min-height: calc(58px + var(--safe-top));
+    padding: calc(8px + var(--safe-top)) max(var(--page-pad), var(--safe-right)) 8px
+      max(var(--page-pad), var(--safe-left));
+    align-items: center;
+  }
+
+  .home-nav-actions {
+    gap: 8px;
+  }
+
+  .home-nav .icon-button {
+    width: 44px;
+  }
+
+  .app-header h1,
+  .editor-title h1 {
+    font-size: 28px;
+  }
+
+  /* Inputs, dropdowns and buttons share one height so values line up across
+     a form instead of stepping up and down. */
+  .dropdown-trigger {
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+
+  .field input,
+  .field select,
+  .relay-input,
+  .settings-field input,
+  .settings-field select {
+    padding: 0 14px;
+  }
+
+  .console-body {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .role-tabs button {
+    min-height: 48px;
+    height: auto;
+  }
+
+  .settings-body {
+    gap: 12px;
+    padding-top: 6px;
+  }
+
+  .settings-card {
+    gap: 14px;
+  }
+
+  .settings-row {
+    min-height: 52px;
+  }
+
+  .theme-choice {
+    min-height: 80px;
+  }
+
+  .editor-mobile-actions {
+    gap: 8px;
+    margin: 10px var(--page-pad) 16px;
+    padding: 12px;
+  }
+
+  .editor-main {
+    gap: 14px;
+    padding: 14px var(--page-pad) 20px;
+  }
+
+  .editor-sidebar {
+    gap: 14px;
+  }
+
+  .sidebar-heading {
+    min-height: 40px;
+  }
+
+  .icon-button.small {
+    width: 40px;
+    height: 40px;
+  }
+
+  .segmented button {
+    min-height: 44px;
+  }
+
+  .song-editor-subdivision .segmented button {
+    min-height: 40px;
+  }
+
+  .editor .song-editor-fields input,
+  .editor .song-editor-fields select,
+  .signature-inline .dropdown-trigger,
+  .dropdown.compact .dropdown-trigger {
+    min-height: 44px;
+  }
+
+  /* Keep index, title and the reorder/delete cluster on one line so the
+     controls do not float on a mostly empty row. */
+  .song-editor-top {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .song-editor-title {
+    flex-basis: auto;
+  }
+
+  .song-editor-index {
+    padding-top: 3px;
+  }
+
+  .editor .title-input {
+    min-height: 32px;
+    font-size: 20px;
+  }
+
+  .editor .artist-input {
+    min-height: 24px;
+    font-size: 11px;
+  }
+
+  .song-editor-move {
+    gap: 6px;
+  }
+
+  .song-list-heading {
+    gap: 10px;
+  }
+
+  .song-list-heading .secondary-button,
+  .section-heading .secondary-button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .text-button {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .bottom-nav button {
+    gap: 4px;
+  }
+
+  /* Client footer: tone and volume on one row, helper text and the leave
+     action on the next, so nothing is squeezed against the screen edge. */
+  .client-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 10px var(--page-pad) 12px;
+  }
+
+  .client-footer > span {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .client-footer-actions {
+    display: contents;
+  }
+
+  .footer-tone {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .footer-volume {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .client-footer-actions > .text-button {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .footer-volume input[type='range'] {
+    width: clamp(88px, 30vw, 150px);
+  }
+
+  .stage-toggle {
+    min-height: 42px;
+    padding: 0 10px;
+  }
+
+  .room-badge {
+    min-height: 42px;
   }
 }
