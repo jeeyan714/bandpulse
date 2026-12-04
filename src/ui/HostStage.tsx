@@ -9,7 +9,6 @@ import {
   type ClickSound,
   type Setlist,
   type Subdivision,
-  type ThemeMode,
 } from '../core/types';
 import type { ConnectionState } from '../core/sync/protocol';
 import { countInTicks, tickAt, tickDurationMs, tickTime } from '../core/timing';
@@ -23,10 +22,10 @@ import { createHostTransport } from './transports';
 import { useStageClock } from './useStageClock';
 import { BpmReadout, BeatGrid, PhaseChip, SongMeta, subdivisionLabel } from './StageDisplay';
 import { NumberField } from './NumberField';
+import { Dropdown } from './Dropdown';
 import { QrCode } from './QrCode';
 import { isLocalhostUrl } from './qr';
 import { RelayTest } from './RelayTest';
-import { ThemeToggle } from './ThemeToggle';
 import {
   ArrowLeftIcon,
   CopyIcon,
@@ -56,8 +55,6 @@ interface Props {
   onVolume: (volume: number) => void;
   clickSound: ClickSound;
   onClickSound: (sound: ClickSound) => void;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
 }
 
 export function HostStage({
@@ -72,8 +69,6 @@ export function HostStage({
   onVolume,
   clickSound,
   onClickSound,
-  theme,
-  onToggleTheme,
 }: Props) {
   const [engine] = useState(() => {
     const instance = new HostEngine({
@@ -353,7 +348,6 @@ export function HostStage({
             <QrIcon size={16} />
             <span className="invite-label">Invite</span>
           </button>
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button className="ghost-button compact hide-on-stage" onClick={openClient}>
             <ExternalIcon size={16} />
             Open client
@@ -597,51 +591,51 @@ export function HostStage({
                     onCommit={(value) => value !== null && engine.setBpm(value)}
                   />
                 </label>
-                <label>
+                <div className="control-field">
                   <span>Count-in</span>
-                  <select
-                    value={song.countInBars}
-                    onChange={(event) => engine.setCountInBars(Number(event.target.value))}
-                  >
-                    {[0, 1, 2, 3, 4].map((bars) => (
-                      <option key={bars} value={bars}>
-                        {bars === 0 ? 'None' : `${bars} bar${bars > 1 ? 's' : ''}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <Dropdown
+                    value={String(song.countInBars)}
+                    ariaLabel="Count-in bars"
+                    onChange={(value) => engine.setCountInBars(Number(value))}
+                    options={[0, 1, 2, 3, 4].map((bars) => ({
+                      value: String(bars),
+                      label: bars === 0 ? 'None' : `${bars} bar${bars > 1 ? 's' : ''}`,
+                    }))}
+                  />
+                </div>
               </div>
 
               <span className="field-label small">Time signature</span>
               <div className="signature-row">
-                <select
-                  value={song.timeSignature.numerator}
-                  onChange={(event) =>
+                <Dropdown
+                  value={String(song.timeSignature.numerator)}
+                  ariaLabel="Time signature numerator"
+                  onChange={(value) =>
                     engine.setTimeSignature({
-                      numerator: Number(event.target.value),
+                      numerator: Number(value),
                       denominator: song.timeSignature.denominator,
                     })
                   }
-                >
-                  {Array.from({ length: 16 }, (_, index) => index + 1).map((numerator) => (
-                    <option key={numerator} value={numerator}>
-                      {numerator}
-                    </option>
-                  ))}
-                </select>
+                  options={Array.from({ length: 16 }, (_, index) => ({
+                    value: String(index + 1),
+                    label: String(index + 1),
+                  }))}
+                />
                 <span className="slash">/</span>
-                <select
-                  value={song.timeSignature.denominator}
-                  onChange={(event) =>
+                <Dropdown
+                  value={String(song.timeSignature.denominator)}
+                  ariaLabel="Time signature denominator"
+                  onChange={(value) =>
                     engine.setTimeSignature({
                       numerator: song.timeSignature.numerator,
-                      denominator: Number(event.target.value) === 8 ? 8 : 4,
+                      denominator: Number(value) === 8 ? 8 : 4,
                     })
                   }
-                >
-                  <option value={4}>4</option>
-                  <option value={8}>8</option>
-                </select>
+                  options={[
+                    { value: '4', label: '4' },
+                    { value: '8', label: '8' },
+                  ]}
+                />
                 <div className="preset-row">
                   {[
                     { numerator: 4, denominator: 4 },
@@ -732,19 +726,19 @@ export function HostStage({
               <div className="side-heading">
                 <h2>Output</h2>
               </div>
-              <label className="tone-field">
+              <div className="tone-field">
                 <span>Click tone · this device</span>
-                <select
+                <Dropdown
                   value={clickSound}
-                  onChange={(event) => onClickSound(event.target.value as ClickSound)}
-                >
-                  {CLICK_SOUND_OPTIONS.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  ariaLabel="Click tone"
+                  compact
+                  onChange={(value) => onClickSound(value as ClickSound)}
+                  options={CLICK_SOUND_OPTIONS.map((option) => ({
+                    value: option.id,
+                    label: option.label,
+                  }))}
+                />
+              </div>
               <label className="volume-field">
                 <SoundIcon size={18} />
                 <input

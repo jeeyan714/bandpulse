@@ -212,14 +212,58 @@ async function main() {
     );
   }
 
-  await evaluate(host, `document.querySelector('button[aria-label="Switch to light mode"]')?.click()`);
-  await waitFor('light theme', async () =>
-    evaluate(host, `document.documentElement.dataset.theme === 'light'`),
-  );
+  const chooseTheme = async (label) => {
+    const opened = await evaluate(
+      host,
+      `(() => {
+        const button = document.querySelector('.nav-settings');
+        if (button) { button.click(); return true; }
+        const tab = [...document.querySelectorAll('.bottom-nav button')].find((item) =>
+          item.textContent.toLowerCase().includes('settings'),
+        );
+        tab?.click();
+        return !!tab;
+      })()`,
+    );
+    if (!opened) throw new Error('Settings entry point not found');
+    await waitFor('settings screen', async () =>
+      evaluate(host, `!!document.querySelector('.settings-screen')`),
+    );
+    const selected = await evaluate(
+      host,
+      `(() => {
+        const choice = [...document.querySelectorAll('.theme-choice')].find((item) =>
+          item.textContent.includes(${JSON.stringify(label)}),
+        );
+        choice?.click();
+        return !!choice;
+      })()`,
+    );
+    if (!selected) throw new Error(`Theme choice ${label} not found`);
+    await waitFor(`${label} theme`, async () =>
+      evaluate(host, `document.documentElement.dataset.theme === '${label.toLowerCase()}'`),
+    );
+    await evaluate(
+      host,
+      `(() => {
+        const back = document.querySelector('.settings-back');
+        if (back) { back.click(); return true; }
+        const tab = [...document.querySelectorAll('.bottom-nav button')].find((item) =>
+          item.textContent.toLowerCase().includes('home'),
+        );
+        tab?.click();
+        return !!tab;
+      })()`,
+    );
+    await waitFor('home after theme', async () =>
+      evaluate(host, `!!document.querySelector('.console-panel')`),
+    );
+  };
+
+  await chooseTheme('Light');
   await delay(250);
   await screenshot(host, '01b-home-light.png');
-  await evaluate(host, `document.querySelector('button[aria-label="Switch to dark mode"]')?.click()`);
-  await delay(150);
+  await chooseTheme('Dark');
 
   const launched = await evaluate(host, clickByText('open host stage'));
   if (!launched) throw new Error('Host stage button not found');
@@ -256,28 +300,31 @@ async function main() {
   await evaluate(host, clickByText('close', '.test-actions button'));
   await delay(200);
 
-  await evaluate(host, `document.querySelector('button[aria-label="Switch to light mode"]')?.click()`);
-  await waitFor('light host stage', async () =>
-    evaluate(host, `document.documentElement.dataset.theme === 'light'`),
-  );
-  await delay(250);
-  await screenshot(host, '03b-host-light.png');
-  await evaluate(host, `document.querySelector('button[aria-label="Switch to dark mode"]')?.click()`);
-  await delay(150);
-
   const toneChanged = await evaluate(
     host,
     `(() => {
-      const select = document.querySelector('.tone-field select');
-      if (!select) return false;
-      select.value = 'beep';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      const trigger = document.querySelector('.tone-field .dropdown-trigger');
+      if (!trigger) return false;
+      trigger.click();
       return true;
     })()`,
   );
-  if (!toneChanged) throw new Error('Click tone selector not found');
+  if (!toneChanged) throw new Error('Click tone dropdown not found');
+  await delay(150);
+  const tonePicked = await evaluate(
+    host,
+    `(() => {
+      const option = [...document.querySelectorAll('.dropdown-option')].find(
+        (item) => item.textContent.trim() === 'Beep',
+      );
+      if (!option) return false;
+      option.click();
+      return true;
+    })()`,
+  );
+  if (!tonePicked) throw new Error('Beep tone option not found');
   await waitFor('tone persisted', async () =>
-    evaluate(host, `document.querySelector('.tone-field select')?.value === 'beep'`),
+    evaluate(host, `document.querySelector('.tone-field .dropdown-value')?.textContent?.trim() === 'Beep'`),
   );
   console.log('  click tone switched to beep');
 

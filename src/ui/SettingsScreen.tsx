@@ -1,8 +1,8 @@
 import type { AppSettings, ClickSound } from '../core/types';
 import { CLICK_SOUND_OPTIONS } from '../core/types';
 import type { RelayStatus } from '../native/lan-relay';
-import { ThemeToggle } from './ThemeToggle';
-import { ArrowLeftIcon, ChevronIcon, MusicIcon, SoundIcon, WifiIcon } from './icons';
+import { Dropdown } from './Dropdown';
+import { ArrowLeftIcon, MoonIcon, MusicIcon, SoundIcon, SunIcon, WifiIcon } from './icons';
 
 interface Props {
   settings: AppSettings;
@@ -27,7 +27,11 @@ export function SettingsScreen({
     <div className="settings-screen">
       <header className="app-header">
         <div className="app-header-title">
-          <button className="icon-button" onClick={onExit} aria-label="Back to home">
+          <button
+            className="icon-button settings-back"
+            onClick={onExit}
+            aria-label="Back to home"
+          >
             <ArrowLeftIcon size={20} />
           </button>
           <div>
@@ -35,12 +39,6 @@ export function SettingsScreen({
             <h1>Settings</h1>
           </div>
         </div>
-        <ThemeToggle
-          theme={settings.theme}
-          onToggle={() =>
-            update({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
-          }
-        />
       </header>
 
       <main className="settings-body">
@@ -50,36 +48,36 @@ export function SettingsScreen({
             <h2>Audio</h2>
           </div>
 
-          <button
-            type="button"
-            className={`settings-row ${audioReady ? 'is-ready' : ''}`}
-            onClick={() => void onEnableAudio()}
-          >
+          <div className={`settings-row static ${audioReady ? 'is-ready' : ''}`}>
             <span className="settings-row-dot" aria-hidden />
             <div>
-              <strong>{audioReady ? 'Audio ready' : 'Enable audio'}</strong>
+              <strong>{audioReady ? 'Audio ready' : 'Audio not enabled'}</strong>
               <span>
                 {audioReady
                   ? 'The click will play on this device.'
                   : 'Required by mobile browsers before playback.'}
               </span>
             </div>
-            <ChevronIcon size={18} />
-          </button>
+          </div>
 
-          <label className="settings-field">
+          {!audioReady && (
+            <button className="secondary-button wide" onClick={() => void onEnableAudio()}>
+              Enable audio
+            </button>
+          )}
+
+          <div className="settings-field">
             <span>Click tone</span>
-            <select
+            <Dropdown
               value={settings.clickSound}
-              onChange={(event) => update({ clickSound: event.target.value as ClickSound })}
-            >
-              {CLICK_SOUND_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              ariaLabel="Click tone"
+              onChange={(value) => update({ clickSound: value as ClickSound })}
+              options={CLICK_SOUND_OPTIONS.map((option) => ({
+                value: option.id,
+                label: option.label,
+              }))}
+            />
+          </div>
 
           <label className="settings-field">
             <span>Volume</span>
@@ -118,14 +116,14 @@ export function SettingsScreen({
             <WifiIcon size={20} />
             <div>
               <strong>
-                {nativeRelay?.running ? 'Hosting on this phone' : 'Offline LAN ready'}
+                {nativeRelay?.running ? 'This phone can host' : 'Same Wi-Fi / hotspot'}
               </strong>
               <span>
                 {nativeRelay?.running
                   ? nativeRelay.addresses[0]
-                    ? `http://${nativeRelay.addresses[0]}:${nativeRelay.port}`
-                    : 'Join a Wi-Fi network or turn on the hotspot to get a LAN address.'
-                  : 'Run npm run host, or use the Android app to host here.'}
+                    ? `Local relay at http://${nativeRelay.addresses[0]}:${nativeRelay.port}`
+                    : 'Join Wi-Fi or turn on the hotspot to get an address.'
+                  : 'Use the same Wi-Fi network as the band, or the host phone’s hotspot.'}
               </span>
             </div>
           </div>
@@ -135,11 +133,26 @@ export function SettingsScreen({
           <div className="settings-card-head">
             <h2>Appearance</h2>
           </div>
-          <div className="settings-row static">
-            <div>
-              <strong>{settings.theme === 'dark' ? 'Dark stage' : 'Light stage'}</strong>
-              <span>Tap the sun/moon button to switch.</span>
-            </div>
+
+          <div className="theme-choices">
+            <button
+              className={`theme-choice ${settings.theme === 'dark' ? 'active' : ''}`}
+              aria-pressed={settings.theme === 'dark'}
+              onClick={() => update({ theme: 'dark' })}
+            >
+              <MoonIcon size={22} />
+              <strong>Dark</strong>
+              <span>Stage lighting</span>
+            </button>
+            <button
+              className={`theme-choice ${settings.theme === 'light' ? 'active' : ''}`}
+              aria-pressed={settings.theme === 'light'}
+              onClick={() => update({ theme: 'light' })}
+            >
+              <SunIcon size={22} />
+              <strong>Light</strong>
+              <span>Daylight rehearsal</span>
+            </button>
           </div>
         </section>
 

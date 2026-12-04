@@ -43,9 +43,9 @@ Open <http://localhost:5173>:
 |---|---|
 | ![Home](docs/screenshot-home.png) | ![Setlist editor](docs/screenshot-editor.png) |
 
-| Mobile home | Mobile setlists |
-|---|---|
-| ![Mobile home](docs/screenshot-mobile.png) | ![Mobile setlists](docs/screenshot-setlists-mobile.png) |
+| Mobile home | Mobile setlists | Mobile settings |
+|---|---|---|
+| ![Mobile home](docs/screenshot-mobile.png) | ![Mobile setlists](docs/screenshot-setlists-mobile.png) | ![Mobile settings](docs/screenshot-settings-mobile.png) |
 
 ![Light theme](docs/screenshot-light.png)
 
@@ -211,9 +211,12 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   click continues with the screen off. The Android host uses this engine instead of Web
   Audio; browsers keep the Web Audio scheduler.
 - **Mobile app shell.** Home, Setlists and Settings live behind a safe-area-aware bottom
-  tab bar; the marketing hero and desktop chrome are removed on phones. The host stage,
-  client stage and editor keep their own app bars with status-bar/cutout insets supplied
-  by the Android shell (or `env(safe-area-inset-*)` on iOS/PWA).
+  tab bar; the marketing hero and desktop chrome are removed on phones. Tab state is kept
+  mounted, so visiting Settings or Setlists and returning does not reset the host form.
+  The host stage, client stage and editor keep their own app bars with status-bar/cutout
+  insets supplied by the Android shell (or `env(safe-area-inset-*)` on iOS/PWA).
+- **Native-feeling controls.** All pickers are anchored dropdown menus (not the OS
+  `<select>` popup), and dark/light is chosen from Settings instead of a sun/moon button.
 - **Latency work.** Clicks are mapped through `AudioContext.getOutputTimestamp()` so the
   device output latency is compensated, the client clock pings every second and bursts
   again when the app becomes visible. The native background engine starts at the next

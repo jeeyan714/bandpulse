@@ -109,13 +109,6 @@ export function App() {
     };
   }, [view]);
 
-  const toggleTheme = useCallback(() => {
-    setSettings((current) => ({
-      ...current,
-      theme: current.theme === 'dark' ? 'light' : 'dark',
-    }));
-  }, []);
-
   const enableAudio = useCallback(async (): Promise<boolean> => {
     const ok = await player.init();
     player.setVolume(settings.volume);
@@ -200,10 +193,13 @@ export function App() {
     ? buildJoinUrl(lanOrigin || window.location.href, shareConfig)
     : '';
 
+  const tabView = view === 'home' || view === 'editor' || view === 'settings';
+
   return (
     <div className="app-shell">
-      {view === 'home' && (
-        <HomeScreen
+      {tabView && (
+        <div className="tab-panel" hidden={view !== 'home'}>
+          <HomeScreen
           settings={settings}
           onSettings={setSettings}
           setlists={setlists}
@@ -226,8 +222,9 @@ export function App() {
               hostName: settings.hostName,
               setlistId,
             })
-          }
-        />
+            }
+          />
+        </div>
       )}
 
       {view === 'host' && hostConfig && (
@@ -244,8 +241,6 @@ export function App() {
           onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
           clickSound={settings.clickSound}
           onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
-          theme={settings.theme}
-          onToggleTheme={toggleTheme}
         />
       )}
 
@@ -260,40 +255,42 @@ export function App() {
           onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
           volume={settings.volume}
           onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
-          theme={settings.theme}
-          onToggleTheme={toggleTheme}
         />
       )}
 
-      {view === 'editor' && (
-        <SetlistEditor
-          setlists={setlists}
-          onChange={updateSetlists}
-          onExit={() => setView('home')}
-          onHost={(setlistId) => {
-            launchHost({
-              roomCode: makeRoomCode(4),
-              transport: shortcutTransport,
-              relayUrl: settings.relayUrl,
-              hostName: settings.hostName,
-              setlistId,
-            });
-          }}
-        />
+      {tabView && (
+        <div className="tab-panel" hidden={view !== 'editor'}>
+          <SetlistEditor
+            setlists={setlists}
+            onChange={updateSetlists}
+            onExit={() => setView('home')}
+            onHost={(setlistId) => {
+              launchHost({
+                roomCode: makeRoomCode(4),
+                transport: shortcutTransport,
+                relayUrl: settings.relayUrl,
+                hostName: settings.hostName,
+                setlistId,
+              });
+            }}
+          />
+        </div>
       )}
 
-      {view === 'settings' && (
-        <SettingsScreen
-          settings={settings}
-          onSettings={setSettings}
-          audioReady={audioReady}
-          onEnableAudio={enableAudio}
-          nativeRelay={nativeRelay}
-          onExit={() => setView('home')}
-        />
+      {tabView && (
+        <div className="tab-panel" hidden={view !== 'settings'}>
+          <SettingsScreen
+            settings={settings}
+            onSettings={setSettings}
+            audioReady={audioReady}
+            onEnableAudio={enableAudio}
+            nativeRelay={nativeRelay}
+            onExit={() => setView('home')}
+          />
+        </div>
       )}
 
-      {(view === 'home' || view === 'editor' || view === 'settings') && (
+      {tabView && (
         <BottomNav
           active={(view === 'editor' ? 'setlists' : view === 'settings' ? 'settings' : 'home') as AppTab}
           onChange={(tab) =>

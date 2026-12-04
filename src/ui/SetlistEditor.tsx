@@ -7,6 +7,7 @@ import {
   serialiseSetlist,
 } from '../core/storage';
 import type { Setlist, Song, Subdivision } from '../core/types';
+import { Dropdown } from './Dropdown';
 import { NumberField } from './NumberField';
 import {
   ArrowLeftIcon,
@@ -138,7 +139,7 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
     <div className="editor">
       <header className="stage-top editor-top">
         <div className="stage-top-left">
-          <button className="icon-button" onClick={onExit} aria-label="Back to home">
+          <button className="icon-button editor-back" onClick={onExit} aria-label="Back to home">
             <ArrowLeftIcon size={20} />
           </button>
           <div className="editor-title">
@@ -403,23 +404,22 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                         }
                       />
                     </label>
-                    <label>
+                    <div className="editor-control-field">
                       <span>Count-in bars</span>
-                      <select
-                        value={song.countInBars}
-                        onChange={(event) =>
+                      <Dropdown
+                        value={String(song.countInBars)}
+                        ariaLabel="Count-in bars"
+                        onChange={(value) =>
                           updateSong(selected.id, song.id, {
-                            countInBars: Number(event.target.value),
+                            countInBars: Number(value),
                           })
                         }
-                      >
-                        {[0, 1, 2, 3, 4].map((bars) => (
-                          <option key={bars} value={bars}>
-                            {bars === 0 ? 'None' : bars}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        options={[0, 1, 2, 3, 4].map((bars) => ({
+                          value: String(bars),
+                          label: bars === 0 ? 'None' : String(bars),
+                        }))}
+                      />
+                    </div>
                     <label>
                       <span>Length (bars)</span>
                       <NumberField
@@ -433,43 +433,44 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                         }
                       />
                     </label>
-                    <label>
+                    <div className="editor-control-field">
                       <span>Time signature</span>
                       <div className="signature-inline">
-                        <select
-                          value={song.timeSignature.numerator}
-                          onChange={(event) =>
+                        <Dropdown
+                          value={String(song.timeSignature.numerator)}
+                          ariaLabel="Time signature numerator"
+                          onChange={(value) =>
                             updateSong(selected.id, song.id, {
                               timeSignature: {
-                                numerator: Number(event.target.value),
+                                numerator: Number(value),
                                 denominator: song.timeSignature.denominator,
                               },
                             })
                           }
-                        >
-                          {Array.from({ length: 16 }, (_, index) => index + 1).map((numerator) => (
-                            <option key={numerator} value={numerator}>
-                              {numerator}
-                            </option>
-                          ))}
-                        </select>
+                          options={Array.from({ length: 16 }, (_, index) => ({
+                            value: String(index + 1),
+                            label: String(index + 1),
+                          }))}
+                        />
                         <span>/</span>
-                        <select
-                          value={song.timeSignature.denominator}
-                          onChange={(event) =>
+                        <Dropdown
+                          value={String(song.timeSignature.denominator)}
+                          ariaLabel="Time signature denominator"
+                          onChange={(value) =>
                             updateSong(selected.id, song.id, {
                               timeSignature: {
                                 numerator: song.timeSignature.numerator,
-                                denominator: Number(event.target.value) === 8 ? 8 : 4,
+                                denominator: Number(value) === 8 ? 8 : 4,
                               },
                             })
                           }
-                        >
-                          <option value={4}>4</option>
-                          <option value={8}>8</option>
-                        </select>
+                          options={[
+                            { value: '4', label: '4' },
+                            { value: '8', label: '8' },
+                          ]}
+                        />
                       </div>
-                    </label>
+                    </div>
                   </div>
 
                   <div className="song-editor-subdivision">

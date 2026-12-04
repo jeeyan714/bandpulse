@@ -6,12 +6,11 @@ import type { ConnectionState } from '../core/sync/protocol';
 import {
   CLICK_SOUND_OPTIONS,
   type ClickSound,
-  type ThemeMode,
 } from '../core/types';
 import { createClientTransport } from './transports';
 import { useStageClock } from './useStageClock';
 import { BpmReadout, BeatGrid, PhaseChip, SongMeta } from './StageDisplay';
-import { ThemeToggle } from './ThemeToggle';
+import { Dropdown } from './Dropdown';
 import {
   ArrowLeftIcon,
   SoundIcon,
@@ -29,8 +28,6 @@ interface Props {
   onClickSound: (sound: ClickSound) => void;
   volume: number;
   onVolume: (volume: number) => void;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
 }
 
 export function ClientStage({
@@ -43,8 +40,6 @@ export function ClientStage({
   onClickSound,
   volume,
   onVolume,
-  theme,
-  onToggleTheme,
 }: Props) {
   const [transport] = useState(() => createClientTransport(config));
   const [session] = useState(() => new ClientSession(transport, player, config.name));
@@ -96,7 +91,6 @@ export function ClientStage({
             <WifiIcon size={15} />
             {state.metrics.synced ? `${state.metrics.rttMs.toFixed(1)} ms` : 'Syncing'}
           </span>
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>
       </header>
 
@@ -216,19 +210,19 @@ export function ClientStage({
       <footer className="client-footer">
         <span>Controls are locked to the host.</span>
         <div className="client-footer-actions">
-          <label className="footer-tone">
+          <div className="footer-tone">
             <span>Tone</span>
-            <select
+            <Dropdown
               value={clickSound}
-              onChange={(event) => onClickSound(event.target.value as ClickSound)}
-            >
-              {CLICK_SOUND_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              ariaLabel="Click tone"
+              compact
+              onChange={(value) => onClickSound(value as ClickSound)}
+              options={CLICK_SOUND_OPTIONS.map((option) => ({
+                value: option.id,
+                label: option.label,
+              }))}
+            />
+          </div>
           <label className="footer-volume">
             <SoundIcon size={16} />
             <input

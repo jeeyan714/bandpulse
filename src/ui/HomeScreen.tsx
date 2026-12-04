@@ -5,6 +5,7 @@ import { defaultRelayUrl } from '../transport/websocket-transport';
 import { isHttpsPage, relayUrlProblem } from './relay';
 import { parsePairingPayload } from './qr';
 import { QrScanner } from './QrScanner';
+import { Dropdown } from './Dropdown';
 import type { RelayStatus } from '../native/lan-relay';
 import {
   ChevronIcon,
@@ -18,7 +19,6 @@ import {
   UsersIcon,
   WifiIcon,
 } from './icons';
-import { ThemeToggle } from './ThemeToggle';
 
 export interface HostLaunch {
   roomCode: string;
@@ -223,16 +223,6 @@ export function HomeScreen({
           >
             <SettingsIcon size={19} />
           </button>
-          <ThemeToggle
-            className="nav-theme"
-            theme={settings.theme}
-            onToggle={() =>
-              onSettings({
-                ...settings,
-                theme: settings.theme === 'dark' ? 'light' : 'dark',
-              })
-            }
-          />
           <button
             className={`ghost-button nav-audio ${audioReady ? 'is-live' : ''}`}
             onClick={handleEnableAudio}
@@ -304,17 +294,21 @@ export function HomeScreen({
                   />
                 </label>
 
-                <label className="field">
+                <div className="field">
                   <span>Start with</span>
-                  <select value={setlistId} onChange={(event) => setSetlistId(event.target.value)}>
-                    <option value="">Free play (no setlist)</option>
-                    {setlists.map((setlist) => (
-                      <option key={setlist.id} value={setlist.id}>
-                        {setlist.name} · {setlist.songs.length} songs
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <Dropdown
+                    value={setlistId}
+                    ariaLabel="Start with"
+                    onChange={setSetlistId}
+                    options={[
+                      { value: '', label: 'Free play (no setlist)' },
+                      ...setlists.map((setlist) => ({
+                        value: setlist.id,
+                        label: `${setlist.name} · ${setlist.songs.length} songs`,
+                      })),
+                    ]}
+                  />
+                </div>
 
                 <TransportPicker
                   value={hostTransport}
@@ -551,7 +545,7 @@ function TransportPicker({
 
   const statusClass = embedded ? 'ready' : value === 'local' ? 'idle' : relayState;
   const title = embedded
-    ? 'Hosting on this phone'
+    ? 'Host on this phone'
     : value === 'local'
       ? 'Same device'
       : relayState === 'ok'
