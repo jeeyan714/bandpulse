@@ -28,10 +28,11 @@ Open <http://localhost:5173>:
 2. In the host stage, tap **Invite → Test connection** (or **Test this room** on the
    setup strip). A hidden client checks the relay, host handshake, clock and live state
    without needing a second phone.
-3. Click **Open client** to open a second tab that joins the same room through a
-   BroadcastChannel (same browser, zero setup). This exercises the full clock sync,
-   state sync and audio path.
-4. Use **Hotspot / LAN** instead when bandmates need to join from other devices.
+3. Tap the back arrow on the host stage: the click keeps running and a docked
+   mini-player appears on Home, Setlists and Settings until you press stop.
+4. To hear a separate client, open the join link/QR in a second browser or phone. Don’t
+   play the host and client through the same speaker — that doubles the click and can
+   sound like a kick drum.
 
 ### Screens
 
@@ -46,6 +47,10 @@ Open <http://localhost:5173>:
 | Mobile home | Mobile setlists | Mobile settings |
 |---|---|---|
 | ![Mobile home](docs/screenshot-mobile.png) | ![Mobile setlists](docs/screenshot-setlists-mobile.png) | ![Mobile settings](docs/screenshot-settings-mobile.png) |
+
+| Now playing (host minimised) | App icon |
+|---|---|
+| ![Now playing](docs/screenshot-mini-player.png) | ![BandPulse icon](docs/icon.png) |
 
 ![Light theme](docs/screenshot-light.png)
 
@@ -221,6 +226,12 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   Cyan — each with a matched light/dark text colour. The visual system is flat: solid
   panels, 1px borders, no gradients, neon glows or heavy drop shadows; the accent is
   reserved for actions and active state.
+- **Persistent host mini-player.** Leaving the host stage no longer stops the click.
+  The host session stays mounted behind a Spotify-style dock at the bottom with the
+  current song, BPM, room and a stop control. Going Home, Setlists or Settings keeps the
+  click and setlist automation running until the stop button is pressed.
+- **Branded launcher/PWA icon.** A flat metronome mark (off-white body, accent pendulum)
+  is used for the Android adaptive icon, splash screens and the PWA manifest.
 - **Live-edit timing fix.** When BPM, meter or subdivision changes, the old Web Audio
   lookahead queue is cleared before the grid is re-anchored. Previously the previous
   beat could overlap the new one, which sounded like an extra downbeat or a slightly
@@ -419,7 +430,8 @@ LAN address, `npm run test:native` served `dist/` and passed the full host/clien
 handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the version footer rendered, and a debug APK built successfully against
+the version footer rendered, the host minimised into the docked mini-player and stopped
+from it, the generated launcher/PWA icon was inspected, and a debug APK built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
@@ -455,6 +467,11 @@ screen-off click timing still needs an on-device check.
   launch through the `Permissions` plugin so the playback notification can appear. If it
   is denied, the foreground service can still run but Android may hide the ongoing
   notification. Camera permission is requested by the WebView when the QR scanner opens.
+- **Doubled click / kick-like sound:** if the host and a client play through the same
+  speaker, their slightly different output latencies phase-cancel into a low thump. The
+  app now stops the host when joining a client room on the same device and no longer
+  exposes the test-client shortcut on Android. Subdivision pips are deliberately quieter
+  and higher than the beat; use Subdivision 1/4 for a plain quarter-note click.
 - **Clock sync quality** is shown as RTT on the client. Very congested Wi-Fi or a host
   under heavy CPU load can increase jitter; the lookahead queue still prevents
   cumulative drift but may reduce sync precision.

@@ -4080,3 +4080,128 @@ body {
 .live-dot {
   box-shadow: none;
 }
+
+/* ------------------------------------------------------- persistent host */
+
+.host-panel:not([hidden]) {
+  display: contents;
+}
+
+.host-panel[hidden] {
+  display: none;
+}
+
+.mini-player {
+  position: fixed;
+  bottom: calc(18px + var(--safe-bottom));
+  left: 50%;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(460px, calc(100% - 28px));
+  padding: 6px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.mini-player-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.mini-player-main > div {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mini-player-main strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-player-main span {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.mini-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--muted-2);
+}
+
+.mini-dot.live {
+  background: var(--accent);
+}
+
+.mini-stop {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--danger);
+}
+
+.mini-stop:hover {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+.has-mini-player .home,
+.has-mini-player .editor,
+.has-mini-player .settings-screen {
+  padding-bottom: 96px;
+}
+
+@media (max-width: 760px) {
+  .mini-player {
+    bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 10px);
+  }
+
+  .has-mini-player .home,
+  .has-mini-player .editor,
+  .has-mini-player .settings-screen {
+    padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 84px);
+  }
+
+  .home-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .hero {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 0;
+  }
+
+  .console-panel {
+    margin-block: auto;
+  }
+}

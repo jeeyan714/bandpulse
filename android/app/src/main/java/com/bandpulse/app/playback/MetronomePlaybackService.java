@@ -386,23 +386,23 @@ public class MetronomePlaybackService extends Service {
         if ("mechanical".equals(sound)) {
             accentClick = renderClick(2200f, 1.0f, 0.022f, 0.55f, "triangle", 0.4f);
             beatClick = renderClick(1650f, 0.7f, 0.018f, 0.42f, "triangle", 0.3f);
-            subClick = renderClick(1200f, 0.28f, 0.012f, 0.2f, "triangle", 0.18f);
+            subClick = renderClick(1500f, 0.22f, 0.01f, 0.15f, "triangle", 0.15f);
         } else if ("beep".equals(sound)) {
             accentClick = renderClick(1318f, 0.8f, 0.065f, 0.01f, "sine", 0f);
             beatClick = renderClick(988f, 0.5f, 0.055f, 0.005f, "sine", 0f);
-            subClick = renderClick(740f, 0.2f, 0.04f, 0f, "sine", 0f);
+            subClick = renderClick(880f, 0.18f, 0.035f, 0f, "sine", 0f);
         } else if ("wood".equals(sound)) {
             accentClick = renderClick(1760f, 0.95f, 0.019f, 0.85f, "sine", 0.35f);
             beatClick = renderClick(1400f, 0.55f, 0.014f, 0.55f, "sine", 0.25f);
-            subClick = renderClick(1000f, 0.22f, 0.01f, 0.3f, "sine", 0.15f);
+            subClick = renderClick(1200f, 0.2f, 0.009f, 0.25f, "sine", 0.15f);
         } else if ("tick".equals(sound)) {
             accentClick = renderClick(2240f, 0.65f, 0.012f, 0.4f, "triangle", 0f);
             beatClick = renderClick(1800f, 0.4f, 0.009f, 0.22f, "triangle", 0f);
-            subClick = renderClick(1240f, 0.16f, 0.007f, 0.1f, "triangle", 0f);
+            subClick = renderClick(1400f, 0.15f, 0.007f, 0.1f, "triangle", 0f);
         } else {
             accentClick = renderClick(1568f, 1.0f, 0.032f, 0.35f, "sine", 0.18f);
             beatClick = renderClick(1046f, 0.62f, 0.026f, 0.16f, "sine", 0.18f);
-            subClick = renderClick(784f, 0.26f, 0.018f, 0.06f, "sine", 0.18f);
+            subClick = renderClick(900f, 0.22f, 0.016f, 0.05f, "sine", 0.18f);
         }
     }
 

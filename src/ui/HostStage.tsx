@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { SessionConfig } from '../App';
+import type { HostPlaybackSummary, SessionConfig } from '../App';
 import { MetronomeEngine } from '../core/audio/metronome-engine';
 import type { ClickPlayer } from '../core/audio/click-player';
 import { HostEngine } from '../core/host/engine';
@@ -29,7 +29,6 @@ import { RelayTest } from './RelayTest';
 import {
   ArrowLeftIcon,
   CopyIcon,
-  ExternalIcon,
   NextIcon,
   PlayIcon,
   PrevIcon,
@@ -50,6 +49,7 @@ interface Props {
   audioReady: boolean;
   onEnableAudio: () => Promise<boolean>;
   onExit: () => void;
+  onPlaybackState: (summary: HostPlaybackSummary) => void;
   clientUrl: string;
   volume: number;
   onVolume: (volume: number) => void;
@@ -64,6 +64,7 @@ export function HostStage({
   audioReady,
   onEnableAudio,
   onExit,
+  onPlaybackState,
   clientUrl,
   volume,
   onVolume,
@@ -132,6 +133,24 @@ export function HostStage({
   useEffect(() => {
     if (!nativeHost) scheduler.setSnapshot(snapshot);
   }, [scheduler, snapshot, nativeHost]);
+
+  useEffect(() => {
+    onPlaybackState({
+      roomCode: config.roomCode,
+      songTitle: snapshot.song?.title ?? 'Free play',
+      bpm: snapshot.song?.bpm ?? 0,
+      playing: snapshot.transport === 'playing',
+      phase: snapshot.phase,
+    });
+  }, [
+    config.roomCode,
+    onPlaybackState,
+    snapshot.song?.id,
+    snapshot.song?.title,
+    snapshot.song?.bpm,
+    snapshot.transport,
+    snapshot.phase,
+  ]);
 
   useEffect(() => {
     if (!nativeHost) return;
@@ -310,13 +329,16 @@ export function HostStage({
       ? setlist.songs[snapshot.songIndex + 1]
       : null;
 
-  const openClient = () => window.open(clientUrl, '_blank', 'noopener,noreferrer');
-
   return (
     <div className={`stage ${stageMode ? 'stage-mode' : ''}`}>
       <header className="stage-top">
         <div className="stage-top-left">
-          <button className="icon-button" onClick={onExit} aria-label="Leave host stage">
+          <button
+            className="icon-button"
+            onClick={onExit}
+            aria-label="Minimise host stage"
+            title="Back — the click keeps playing"
+          >
             <ArrowLeftIcon size={20} />
           </button>
           <div className="room-badge">
@@ -350,10 +372,6 @@ export function HostStage({
           >
             <QrIcon size={16} />
             <span className="invite-label">Invite</span>
-          </button>
-          <button className="ghost-button compact hide-on-stage" onClick={openClient}>
-            <ExternalIcon size={16} />
-            Open client
           </button>
           <button
             className={`stage-toggle ${stageMode ? 'active' : ''}`}
@@ -755,10 +773,6 @@ export function HostStage({
                 />
               </label>
               <div className="side-actions">
-                <button className="secondary-button" onClick={openClient}>
-                  <ExternalIcon size={16} />
-                  Open client view
-                </button>
                 <button className="secondary-button" onClick={() => void copy(clientUrl, 'Join link copied')}>
                   <CopyIcon size={16} />
                   Copy join link

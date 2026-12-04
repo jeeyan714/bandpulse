@@ -21,22 +21,22 @@ const PROFILES: Record<ClickSound, Profile> = {
   mechanical: {
     accent: { freq: 2200, gain: 1.0, decay: 0.022, noise: 0.55, wave: 'triangle', overtone: 0.4 },
     beat: { freq: 1650, gain: 0.7, decay: 0.018, noise: 0.42, wave: 'triangle', overtone: 0.3 },
-    sub: { freq: 1200, gain: 0.28, decay: 0.012, noise: 0.2, wave: 'triangle', overtone: 0.18 },
+    sub: { freq: 1500, gain: 0.22, decay: 0.01, noise: 0.15, wave: 'triangle', overtone: 0.15 },
   },
   classic: {
     accent: { freq: 1568, gain: 1.0, decay: 0.032, noise: 0.35, overtone: 0.18 },
     beat: { freq: 1046, gain: 0.62, decay: 0.026, noise: 0.16, overtone: 0.18 },
-    sub: { freq: 784, gain: 0.26, decay: 0.018, noise: 0.06, overtone: 0.18 },
+    sub: { freq: 900, gain: 0.22, decay: 0.016, noise: 0.05, overtone: 0.18 },
   },
   beep: {
     accent: { freq: 1318, gain: 0.8, decay: 0.065, noise: 0.01, wave: 'sine', overtone: 0 },
     beat: { freq: 988, gain: 0.5, decay: 0.055, noise: 0.005, wave: 'sine', overtone: 0 },
-    sub: { freq: 740, gain: 0.2, decay: 0.04, noise: 0, wave: 'sine', overtone: 0 },
+    sub: { freq: 880, gain: 0.18, decay: 0.035, noise: 0, wave: 'sine', overtone: 0 },
   },
   wood: {
     accent: { freq: 1760, gain: 0.95, decay: 0.019, noise: 0.85, wave: 'sine', overtone: 0.35 },
     beat: { freq: 1400, gain: 0.55, decay: 0.014, noise: 0.55, wave: 'sine', overtone: 0.25 },
-    sub: { freq: 1000, gain: 0.22, decay: 0.01, noise: 0.3, wave: 'sine', overtone: 0.15 },
+    sub: { freq: 1200, gain: 0.2, decay: 0.009, noise: 0.25, wave: 'sine', overtone: 0.15 },
   },
   tick: {
     accent: { freq: 2240, gain: 0.65, decay: 0.012, noise: 0.4, wave: 'triangle', overtone: 0 },

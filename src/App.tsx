@@ -16,6 +16,7 @@ import { HostStage } from './ui/HostStage';
 import { ClientStage } from './ui/ClientStage';
 import { SetlistEditor } from './ui/SetlistEditor';
 import { SettingsScreen } from './ui/SettingsScreen';
+import { MiniPlayer } from './ui/MiniPlayer';
 import { buildJoinUrl, isLocalhostUrl } from './ui/qr';
 import { isRelayUsable } from './ui/relay';
 import {
@@ -36,6 +37,14 @@ export interface SessionConfig {
   setlistId: string | null;
 }
 
+export interface HostPlaybackSummary {
+  roomCode: string;
+  songTitle: string;
+  bpm: number;
+  playing: boolean;
+  phase: string;
+}
+
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     const loaded = loadSettings();
@@ -47,10 +56,20 @@ export function App() {
   const [setlists, setSetlists] = useState<Setlist[]>(() => loadSetlists());
   const [view, setView] = useState<View>('home');
   const [hostConfig, setHostConfig] = useState<SessionConfig | null>(null);
+  const [hostPlayback, setHostPlayback] = useState<HostPlaybackSummary | null>(null);
   const [lanOrigin, setLanOrigin] = useState('');
   const [nativeRelay, setNativeRelay] = useState<RelayStatus | null>(null);
   const [joinConfig, setJoinConfig] = useState<SessionConfig | null>(null);
   const [audioReady, setAudioReady] = useState(false);
+  const handleHostPlayback = useCallback(
+    (summary: HostPlaybackSummary) => setHostPlayback(summary),
+    [],
+  );
+  const stopHost = useCallback(() => {
+    setHostConfig(null);
+    setHostPlayback(null);
+    setView('home');
+  }, []);
   const playerRef = useRef<ClickPlayer | null>(null);
   if (!playerRef.current) playerRef.current = new ClickPlayer();
   const player = playerRef.current;
@@ -139,6 +158,12 @@ export function App() {
   };
 
   const launchJoin = async (launch: JoinLaunch) => {
+    // One device should not run both host and client audio at once; that
+    // produces the classic doubled-click "kick" chorus.
+    if (hostConfig) {
+      setHostConfig(null);
+      setHostPlayback(null);
+    }
     await enableAudio();
     setJoinConfig({
       roomCode: launch.roomCode,
@@ -197,9 +222,12 @@ export function App() {
     : '';
 
   const tabView = view === 'home' || view === 'editor' || view === 'settings';
+  const showMiniPlayer = Boolean(
+    hostConfig && hostPlayback && view !== 'host' && view !== 'client',
+  );
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${showMiniPlayer ? 'has-mini-player' : ''}`}>
       {tabView && (
         <div className="tab-panel" hidden={view !== 'home'}>
           <HomeScreen
@@ -230,21 +258,24 @@ export function App() {
         </div>
       )}
 
-      {view === 'host' && hostConfig && (
-        <HostStage
-          key={`${hostConfig.roomCode}-${hostConfig.setlistId ?? 'free'}`}
-          config={hostConfig}
-          setlist={hostSetlist ?? null}
-          player={player}
-          audioReady={audioReady}
-          onEnableAudio={enableAudio}
-          onExit={() => setView('home')}
-          clientUrl={clientUrl}
-          volume={settings.volume}
-          onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
-          clickSound={settings.clickSound}
-          onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
-        />
+      {hostConfig && (
+        <div className="host-panel" hidden={view !== 'host'}>
+          <HostStage
+            key={`${hostConfig.roomCode}-${hostConfig.setlistId ?? 'free'}`}
+            config={hostConfig}
+            setlist={hostSetlist ?? null}
+            player={player}
+            audioReady={audioReady}
+            onEnableAudio={enableAudio}
+            onExit={() => setView('home')}
+            onPlaybackState={handleHostPlayback}
+            clientUrl={clientUrl}
+            volume={settings.volume}
+            onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
+            clickSound={settings.clickSound}
+            onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
+          />
+        </div>
       )}
 
       {view === 'client' && joinConfig && (
@@ -290,6 +321,14 @@ export function App() {
             onExit={() => setView('home')}
           />
         </div>
+      )}
+
+      {showMiniPlayer && hostPlayback && (
+        <MiniPlayer
+          summary={hostPlayback}
+          onOpen={() => setView('host')}
+          onStop={stopHost}
+        />
       )}
 
       {tabView && (
