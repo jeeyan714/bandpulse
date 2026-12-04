@@ -32,7 +32,6 @@ export function SettingsScreen({
             <ArrowLeftIcon size={20} />
           </button>
           <div>
-            <p className="eyebrow">BandPulse</p>
             <h1>Settings</h1>
           </div>
         </div>

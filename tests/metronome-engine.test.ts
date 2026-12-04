@@ -99,8 +99,8 @@ describe('MetronomeEngine scheduling', () => {
       },
     });
     engine.setSnapshot(snapshot);
-    // Lookahead is 140ms, so only tick 0 is audible immediately.
-    expect(played.map((p) => p.kind)).toEqual(['accent']);
+    // 300ms lookahead covers the accent and the first subdivision tick.
+    expect(played.map((p) => p.kind)).toEqual(['accent', 'sub']);
 
     for (const time of [1200, 1500, 1750, 2000]) {
       now = time;

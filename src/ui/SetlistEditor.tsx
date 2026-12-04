@@ -143,12 +143,10 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
             <ArrowLeftIcon size={20} />
           </button>
           <div className="editor-title">
-            <p className="eyebrow">Library</p>
             <h1>Setlists</h1>
           </div>
         </div>
         <div className="stage-top-right">
-          <span className="save-note">Saved on this device</span>
           <button className="secondary-button" onClick={exportSelected} disabled={!selected}>
             <DownloadIcon size={16} />
             Export
@@ -263,7 +261,6 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
               <div className="card-heading">
                 <div>
                   <h2>Transitions</h2>
-                  <p>How the set moves from one song to the next.</p>
                 </div>
               </div>
               <div className="transition-grid">
@@ -320,9 +317,7 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                 </label>
               </div>
               <p className="field-help">
-                Auto advance counts the gap after the final bar, then starts the next song.
-                Hold waits for you on stage. Songs without a bar count always hold until you
-                press next.
+                Auto advance starts after the gap. Open-ended songs always wait for your cue.
               </p>
             </section>
 

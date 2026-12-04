@@ -237,9 +237,6 @@ export function HomeScreen({
       <main className="home-main">
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow">
-              <span className="live-dot" /> Band metronome
-            </p>
             <h1>
               Click &amp;
               <br />
@@ -473,11 +470,6 @@ export function HomeScreen({
           </div>
         </section>
       </main>
-
-      <footer className="home-footer">
-        <span>BandPulse</span>
-        <span>Setlists are saved on this device.</span>
-      </footer>
 
       {scannerOpen && (
         <QrScanner onResult={handleScan} onClose={() => setScannerOpen(false)} />

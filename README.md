@@ -230,6 +230,15 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   The host session stays mounted behind a Spotify-style dock at the bottom with the
   current song, BPM, room and a stop control. Going Home, Setlists or Settings keeps the
   click and setlist automation running until the stop button is pressed.
+- **Tab and editor polish.** Switching tabs scrolls back to the top; the Setlists actions
+  sit in their own toolbar card instead of touching the header; redundant page labels,
+  status copy and the Home footer were removed. The mobile Home console is centred
+  between the app bar and bottom navigation.
+- **Click resilience.** The Web Audio lookahead is 300 ms with a late-tick grace window,
+  so a briefly busy main thread plays a late tick instead of dropping it. The audio
+  context resumes on focus/visibility/first tap, clients re-seat after a material clock
+  correction, and the Android AudioTrack gets extra buffer headroom plus low-latency
+  mode.
 - **Branded launcher/PWA icon.** A flat metronome mark (off-white body, accent pendulum)
   is used for the Android adaptive icon, splash screens and the PWA manifest.
 - **Live-edit timing fix.** When BPM, meter or subdivision changes, the old Web Audio
@@ -431,7 +440,8 @@ handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered wi
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
 the version footer rendered, the host minimised into the docked mini-player and stopped
-from it, the generated launcher/PWA icon was inspected, and a debug APK built successfully against
+from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches the
+header, the generated launcher/PWA icon was inspected, and a debug APK built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
@@ -472,6 +482,9 @@ screen-off click timing still needs an on-device check.
   app now stops the host when joining a client room on the same device and no longer
   exposes the test-client shortcut on Android. Subdivision pips are deliberately quieter
   and higher than the beat; use Subdivision 1/4 for a plain quarter-note click.
+- **Background browser audio:** the Android host's foreground service is the reliable
+  screen-off path. A PWA/browser tab or an Android *client* still relies on Web Audio and
+  can be throttled when hidden; keep it visible or use headphones with the host.
 - **Clock sync quality** is shown as RTT on the client. Very congested Wi-Fi or a host
   under heavy CPU load can increase jitter; the lookahead queue still prevents
   cumulative drift but may reduce sync precision.

@@ -3,7 +3,7 @@ import { clickKindForTick, countInTicks, tickAt, tickDurationMs, tickTime } from
 import type { ClickPlayer } from './click-player';
 
 /** How far ahead clicks are queued on the Web Audio clock. */
-export const LOOKAHEAD_MS = 140;
+export const LOOKAHEAD_MS = 300;
 /** Scheduler wake-up cadence. Not the click timing source! */
 export const SCHEDULER_INTERVAL_MS = 25;
 
@@ -102,7 +102,10 @@ export class MetronomeEngine {
       guard += 1;
       const time = tickTime(snapshot.anchor, tickMs, this.nextTick);
       if (time > horizon) break;
-      if (time >= now - 25) {
+      // If the main thread was briefly busy, play the late tick immediately
+      // instead of dropping it. Missing a click is far more noticeable than a
+      // few milliseconds of lateness.
+      if (time >= now - 100) {
         const kind = clickKindForTick(
           this.nextTick,
           song.subdivision,
@@ -115,6 +118,18 @@ export class MetronomeEngine {
       }
       this.nextTick += 1;
     }
+  }
+
+  /**
+   * Re-seat the lookahead after a material clock correction. Used by clients
+   * when the estimated host offset moves, so queued clicks do not drift.
+   */
+  resync(): void {
+    const snapshot = this.snapshot;
+    if (!this.isRunning || !snapshot?.song || !snapshot.anchor) return;
+    this.player.stopAll();
+    this.rebuildQueue(snapshot);
+    this.flush();
   }
 
   /** Stops scheduling and silences queued clicks immediately. */

@@ -82,16 +82,22 @@ export class ClickPlayer {
       typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
     const contextTime = stamp?.contextTime;
     const performanceTime = stamp?.performanceTime;
+    const now = performance.now();
+    // Some WebViews return stale/zero timestamps after a suspend. Only trust
+    // a timestamp that is close to the current clocks; otherwise fall back to
+    // the stable currentTime + performance.now() mapping.
     if (
       contextTime !== undefined &&
       performanceTime !== undefined &&
+      Number.isFinite(contextTime) &&
       performanceTime > 0 &&
-      Number.isFinite(contextTime)
+      Math.abs(performanceTime - now) < 1_000 &&
+      Math.abs(contextTime - ctx.currentTime) < 0.5
     ) {
       return contextTime + (localPerformanceMs - performanceTime) / 1000;
     }
     const latency = (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0);
-    return ctx.currentTime + (localPerformanceMs - performance.now()) / 1000 - latency;
+    return ctx.currentTime + (localPerformanceMs - now) / 1000 - latency;
   }
 
   get outputLatencyMs(): number {

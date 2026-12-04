@@ -3621,7 +3621,7 @@ html[data-reduced-motion='true'] *::after {
     border-radius: 8px;
     background: transparent;
     color: var(--muted);
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 650;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -3662,15 +3662,15 @@ html[data-reduced-motion='true'] *::after {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    padding: 0 14px 12px;
+    margin: 10px var(--page-pad) 14px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
   }
 
   .editor-mobile-actions .primary-button {
     grid-column: 1 / -1;
-  }
-
-  .editor-mobile-actions {
-    padding: 0 var(--page-pad) 12px;
   }
 
   .editor-main {

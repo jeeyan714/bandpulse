@@ -266,7 +266,9 @@ public class MetronomePlaybackService extends Service {
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT
         );
-        int bufferBytes = Math.max(minBytes, BUFFER_FRAMES * 2 * 2);
+        // Keep a few chunks of headroom so a briefly busy main thread cannot
+        // starve the audio device and produce a missing/glitched click.
+        int bufferBytes = Math.max(minBytes, BUFFER_FRAMES * 2 * 3);
         Config initial = config;
         if (initial == null) return;
         ensureClicks(initial.sound);
@@ -289,6 +291,7 @@ public class MetronomePlaybackService extends Service {
                 )
                 .setBufferSizeInBytes(bufferBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .build();
             track.play();
         } catch (Exception error) {

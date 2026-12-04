@@ -101,6 +101,10 @@ export function App() {
   }, [settings.reducedMotion]);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [view]);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
     document.documentElement.dataset.accent = settings.accent;
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -137,6 +141,28 @@ export function App() {
     setAudioReady(ok);
     return ok;
   }, [player, settings.volume]);
+
+  useEffect(() => {
+    if (audioReady) return;
+    const wake = () => {
+      void enableAudio();
+    };
+    window.addEventListener('pointerdown', wake, { once: true });
+    return () => window.removeEventListener('pointerdown', wake);
+  }, [audioReady, enableAudio]);
+
+  useEffect(() => {
+    if (!audioReady) return;
+    const resume = () => {
+      if (document.visibilityState === 'visible') void player.init();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
+    return () => {
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
+    };
+  }, [audioReady, player]);
 
   const updateSetlists = useCallback((next: Setlist[]) => {
     setSetlists(next);
