@@ -15,6 +15,8 @@ function makePlayer() {
     ready: true,
     currentTime: 0,
     play: (kind: string, when: number) => played.push({ kind, when }),
+    audioTimeFor: (localPerformanceTime: number) =>
+      raw.currentTime + (localPerformanceTime - performance.now()) / 1000,
     stopAll: () => {
       stops += 1;
     },
@@ -68,14 +70,17 @@ describe('MetronomeEngine scheduling', () => {
     let now = 1000;
     const engine = new MetronomeEngine({ player, hostNow: () => now });
     engine.setSnapshot(makeSnapshot());
-    expect(played).toEqual([{ kind: 'accent', when: 0 }]);
+    expect(played).toHaveLength(1);
+    expect(played[0].kind).toBe('accent');
+    expect(played[0].when).toBeCloseTo(0, 4);
 
     now = 1400;
     setAudioTime(0.4);
     engine.flush();
     expect(played).toHaveLength(2);
     // Host 1500ms is 0.1s after the 1400ms wake-up, at audio time 0.5s.
-    expect(played[1]).toEqual({ kind: 'beat', when: 0.5 });
+    expect(played[1].kind).toBe('beat');
+    expect(played[1].when).toBeCloseTo(0.5, 5);
   });
 
   it('emits subdivision ticks at the correct spacing', () => {
@@ -135,7 +140,8 @@ describe('MetronomeEngine scheduling', () => {
       }),
     );
     // Next beat is 100ms in the future on the host clock, 0.5s on the audio clock.
-    expect(played.at(-1)).toEqual({ kind: 'beat', when: 0.5 });
+    expect(played.at(-1)?.kind).toBe('beat');
+    expect(played.at(-1)?.when).toBeCloseTo(0.5, 4);
   });
 
   it('stops and silences queued output when the host stops', () => {

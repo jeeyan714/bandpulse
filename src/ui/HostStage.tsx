@@ -12,6 +12,13 @@ import {
   type ThemeMode,
 } from '../core/types';
 import type { ConnectionState } from '../core/sync/protocol';
+import { countInTicks, tickAt, tickDurationMs, tickTime } from '../core/timing';
+import {
+  startNativeMetronome,
+  stopNativeMetronome,
+  updateNativeMetronome,
+} from '../native/background-metronome';
+import { isNativeHost } from '../native/lan-relay';
 import { createHostTransport } from './transports';
 import { useStageClock } from './useStageClock';
 import { BpmReadout, BeatGrid, PhaseChip, SongMeta, subdivisionLabel } from './StageDisplay';
@@ -104,6 +111,9 @@ export function HostStage({
     useCallback(() => session.getState(), [session]),
   );
   const clock = useStageClock(snapshot, hostPerfNow);
+  const nativeHost = isNativeHost();
+  const nativeKeyRef = useRef('');
+  const nativeConfigRef = useRef('');
   const [stageMode, setStageMode] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showTest, setShowTest] = useState(false);
@@ -114,17 +124,86 @@ export function HostStage({
 
   useEffect(() => {
     session.start();
-    const flushTimer = setInterval(() => scheduler.flush(), 25);
+    // Android hosts use the foreground native engine so the click survives
+    // screen-off; the Web Audio scheduler is only for browsers.
+    const flushTimer = nativeHost ? null : setInterval(() => scheduler.flush(), 25);
     return () => {
-      clearInterval(flushTimer);
+      if (flushTimer) clearInterval(flushTimer);
       scheduler.dispose();
       session.stop();
     };
-  }, [scheduler, session]);
+  }, [scheduler, session, nativeHost]);
 
   useEffect(() => {
-    scheduler.setSnapshot(snapshot);
-  }, [scheduler, snapshot]);
+    if (!nativeHost) scheduler.setSnapshot(snapshot);
+  }, [scheduler, snapshot, nativeHost]);
+
+  useEffect(() => {
+    if (!nativeHost) return;
+
+    const song = snapshot.song;
+    if (snapshot.transport !== 'playing' || !song) {
+      nativeKeyRef.current = '';
+      nativeConfigRef.current = '';
+      void stopNativeMetronome();
+      return;
+    }
+
+    const tickMs = tickDurationMs(song.bpm, song.timeSignature.denominator, song.subdivision);
+    const now = hostPerfNow();
+    const preRoll = countInTicks(
+      song.countInBars,
+      song.timeSignature.numerator,
+      song.subdivision,
+    );
+    const firstTick = -preRoll;
+    const anchor = snapshot.anchor;
+    let startTick = firstTick;
+    let startDelayMs = 0;
+    if (anchor) {
+      const current = tickAt(anchor, tickMs, now);
+      startTick = Math.max(firstTick, Math.ceil(current - 0.001));
+      // Allow a tick that just passed to play immediately instead of losing
+      // the downbeat to a few milliseconds of plugin latency.
+      if (startTick > firstTick) {
+        const previousAt = tickTime(anchor, tickMs, startTick - 1);
+        if (previousAt >= now - 60) startTick -= 1;
+      }
+      startDelayMs = Math.max(0, tickTime(anchor, tickMs, startTick) - now);
+    }
+
+    const baseConfig = {
+      bpm: song.bpm,
+      beatsPerBar: song.timeSignature.numerator,
+      subdivision: song.subdivision,
+      denominator: song.timeSignature.denominator,
+      // Background playback keeps the current tempo until the host engine
+      // advances (which happens when the app is foreground again).
+      totalTicks: -1,
+      volume,
+      sound: clickSound,
+      title: song.title,
+    };
+    const sessionKey = `${song.id}:${snapshot.startedAt ?? 0}`;
+
+    if (sessionKey !== nativeKeyRef.current) {
+      nativeKeyRef.current = sessionKey;
+      nativeConfigRef.current = JSON.stringify(baseConfig);
+      void startNativeMetronome({ ...baseConfig, startTick, startDelayMs });
+    } else {
+      const configKey = JSON.stringify(baseConfig);
+      if (configKey !== nativeConfigRef.current) {
+        nativeConfigRef.current = configKey;
+        void updateNativeMetronome({ ...baseConfig, startTick: 0, startDelayMs: 0 });
+      }
+    }
+  }, [nativeHost, snapshot, volume, clickSound]);
+
+  useEffect(() => {
+    return () => {
+      void stopNativeMetronome();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -289,7 +368,7 @@ export function HostStage({
         </div>
       </header>
 
-      {!audioReady && (
+      {!audioReady && !nativeHost && (
         <div className="audio-banner">
           <SoundIcon size={18} />
           <span>Click audio is blocked by the browser until you enable it.</span>
@@ -748,7 +827,7 @@ export function HostStage({
             {config.transport === 'lan' ? (
               <>
                 <p className="field-help">
-                  Everyone on the same hotspot scans this with their phone camera — no internet needed.
+                  Everyone on the same Wi-Fi or hotspot scans this with their phone camera — no internet needed.
                 </p>
                 {isLocalhostUrl(clientUrl) && (
                   <p className="field-help warn">
@@ -759,7 +838,7 @@ export function HostStage({
               </>
             ) : (
               <p className="field-help warn">
-                This room uses the same-device channel. Switch the host to Hotspot / LAN to invite other
+                This room uses the same-device channel. Switch the host to Wi-Fi / hotspot to invite other
                 phones.
               </p>
             )}

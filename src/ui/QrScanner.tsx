@@ -13,7 +13,7 @@ const STATUS_TEXT: Record<ScannerState, string> = {
   starting: 'Starting camera…',
   scanning: 'Point the camera at the host’s QR code.',
   insecure:
-    'Live camera needs HTTPS or the installed app. Use “Take a photo of the code” below — that works over the hotspot too.',
+    'Live camera needs HTTPS or the installed app. Use “Take a photo of the code” below — that works over Wi-Fi or a hotspot too.',
   unsupported: 'This browser can’t use the live camera. Use the photo option below.',
   denied: 'Camera permission was blocked. Use the photo option below, or open the link with your phone camera.',
   failed: 'Camera unavailable. Use the photo option below.',

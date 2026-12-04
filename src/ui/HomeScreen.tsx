@@ -13,6 +13,7 @@ import {
   MusicIcon,
   PlusIcon,
   QrIcon,
+  SettingsIcon,
   SoundIcon,
   UsersIcon,
   WifiIcon,
@@ -48,6 +49,7 @@ interface Props {
   onHost: (launch: HostLaunch) => void;
   onJoin: (launch: JoinLaunch) => void;
   onEditSetlists: () => void;
+  onOpenSettings: () => void;
   onHostSetlist: (setlistId: string) => void;
 }
 
@@ -65,11 +67,19 @@ export function HomeScreen({
   onHost,
   onJoin,
   onEditSetlists,
+  onOpenSettings,
   onHostSetlist,
 }: Props) {
   const [role, setRole] = useState<'host' | 'join'>(prefillCode ? 'join' : 'host');
   const [hostName, setHostName] = useState(settings.hostName);
-  const autoLan = settings.transport === 'lan' || nativeApp || window.location.port === '8787';
+  // A relay-served app (any http port other than the Vite dev/preview ports)
+  // should host on the LAN by default. HTTPS pages still need an explicit wss
+  // relay, so they keep the saved/default choice.
+  const servedByRelay =
+    window.location.protocol !== 'https:' &&
+    window.location.port !== '5173' &&
+    window.location.port !== '4173';
+  const autoLan = settings.transport === 'lan' || nativeApp || servedByRelay;
   const [hostTransport, setHostTransport] = useState<'local' | 'lan'>(autoLan ? 'lan' : 'local');
   const [relayUrl, setRelayUrl] = useState(prefillRelay || settings.relayUrl || defaultRelayUrl());
   const [setlistId, setSetlistId] = useState<string>(setlists[0]?.id ?? '');
@@ -183,7 +193,7 @@ export function HomeScreen({
       }
     } catch {
       setError(
-        'Could not reach the relay. Check the LAN address and that both devices share the hotspot.',
+        'Could not reach the relay. Check the LAN address and that both devices are on the same Wi-Fi or hotspot.',
       );
     } finally {
       setDiscovering(false);
@@ -202,11 +212,19 @@ export function HomeScreen({
           <span className="brand-name">BAND<strong>PULSE</strong></span>
         </div>
         <nav className="home-nav-actions">
-          <button className="ghost-button" onClick={onEditSetlists}>
+          <button className="ghost-button nav-setlists" onClick={onEditSetlists}>
             <MusicIcon size={18} />
             Setlists
           </button>
+          <button
+            className="icon-button nav-settings"
+            onClick={onOpenSettings}
+            aria-label="Settings"
+          >
+            <SettingsIcon size={19} />
+          </button>
           <ThemeToggle
+            className="nav-theme"
             theme={settings.theme}
             onToggle={() =>
               onSettings({
@@ -215,9 +233,13 @@ export function HomeScreen({
               })
             }
           />
-          <button className={`ghost-button ${audioReady ? 'is-live' : ''}`} onClick={handleEnableAudio}>
+          <button
+            className={`ghost-button nav-audio ${audioReady ? 'is-live' : ''}`}
+            onClick={handleEnableAudio}
+            aria-label={audioReady ? 'Audio ready' : 'Enable audio'}
+          >
             <SoundIcon size={18} />
-            {audioReady ? 'Audio ready' : 'Enable audio'}
+            <span className="nav-audio-label">{audioReady ? 'Audio ready' : 'Enable audio'}</span>
           </button>
         </nav>
       </header>
@@ -235,7 +257,7 @@ export function HomeScreen({
             </h1>
             <p className="hero-lede">
               Run the click from one device. Bandmates join with the room code over your
-              hotspot or LAN.
+              Wi-Fi or hotspot.
             </p>
             <ul className="hero-facts">
               <li>
@@ -412,7 +434,7 @@ export function HomeScreen({
           </div>
         </section>
 
-        <section className="library" aria-label="Setlists">
+        <section className="library home-library" aria-label="Setlists">
           <div className="section-heading">
             <div>
               <p className="eyebrow">On this device</p>
@@ -533,16 +555,16 @@ function TransportPicker({
     : value === 'local'
       ? 'Same device'
       : relayState === 'ok'
-        ? 'Hotspot / LAN ready'
+        ? 'Wi-Fi / hotspot ready'
         : relayState === 'checking'
           ? 'Checking relay…'
           : relayState === 'fail'
-            ? 'Hotspot / LAN needs attention'
-            : 'Hotspot / LAN';
+            ? 'Wi-Fi / hotspot needs attention'
+            : 'Wi-Fi / hotspot';
   const detail = embedded
     ? nativeRelay?.addresses[0]
       ? `http://${nativeRelay.addresses[0]}:${nativeRelay.port}`
-      : 'Turn on the hotspot to get a LAN address.'
+      : 'Join a Wi-Fi network or turn on the hotspot to get a LAN address.'
     : value === 'local'
       ? 'Host and client tabs in this browser.'
       : relayState === 'fail'
@@ -567,6 +589,12 @@ function TransportPicker({
         <p className="field-help warn">{problem}</p>
       )}
 
+      {value === 'lan' && !problem && !showAdvanced && (
+        <p className="field-help">
+          Join the same Wi-Fi network, or use the phone’s hotspot. Both work.
+        </p>
+      )}
+
       {showAdvanced && (
         <div className="transport-advanced">
           <div className="segmented">
@@ -577,7 +605,7 @@ function TransportPicker({
               Same device
             </button>
             <button className={value === 'lan' ? 'active' : ''} onClick={() => onChange('lan')}>
-              Hotspot / LAN
+              Wi-Fi / hotspot
             </button>
           </div>
           {value === 'lan' ? (
@@ -608,7 +636,7 @@ function TransportPicker({
                 </p>
               ) : (
                 <p className="field-help">
-                  Run <code>npm run host</code> on the hotspot device (laptop, or phone via{' '}
+                  Run <code>npm run host</code> on the host device (laptop, or phone via{' '}
                   <code>scripts/termux-host.sh</code>). It prints a QR for each LAN address.
                 </p>
               )}

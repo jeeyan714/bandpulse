@@ -2,11 +2,16 @@
 
 An offline-first, real-time collaborative band metronome with setlists, count-ins and
 automatic transitions. One device hosts; everyone else locks to the same bar over the
-local hotspot / LAN. No internet, account or cloud is required for playback.
+same **Wi-Fi or hotspot**. No internet, account or cloud is required for playback.
 
-Stack: **React + TypeScript + Vite**, installable as a PWA and wrappable with
-**Capacitor** for Android. A tiny **Node WebSocket relay** provides the local room
-transport and can also serve the built app over the hotspot.
+The Android host can keep the click running through the screen turning off or the app
+being backgrounded: a foreground service drives a native AudioTrack click, with a
+partial wake lock and a persistent notification.
+
+Stack: **React + TypeScript + Vite**, installable as a PWA and wrapped as a native
+**Capacitor** Android app with a mobile-first tab shell (Home / Setlists / Settings) and
+safe-area aware app bars. A tiny **Node WebSocket relay** provides the local room
+transport and can also serve the built app over Wi-Fi or a hotspot.
 
 ---
 
@@ -37,6 +42,10 @@ Open <http://localhost:5173>:
 | Home / room console | Setlist editor |
 |---|---|
 | ![Home](docs/screenshot-home.png) | ![Setlist editor](docs/screenshot-editor.png) |
+
+| Mobile home | Mobile setlists |
+|---|---|
+| ![Mobile home](docs/screenshot-mobile.png) | ![Mobile setlists](docs/screenshot-setlists-mobile.png) |
 
 ![Light theme](docs/screenshot-light.png)
 
@@ -106,11 +115,14 @@ A successful local build leaves the APK at `BandPulse-debug.apk` (and in
 
 On launch the app:
 
-- defaults to **Hotspot / LAN** with relay `ws://localhost:8787`;
+- defaults to **Wi-Fi / hotspot** with relay `ws://localhost:8787`;
 - starts the embedded relay automatically (Home shows the phone's LAN URL);
-- lets bandmates open that URL or scan the room QR;
+- lets bandmates open that URL or scan the room QR — the host can be on a normal router
+  Wi-Fi network, a phone hotspot is not required;
 - can scan QR codes with the live camera, because the Capacitor WebView origin is
-  `http://localhost`, a secure context. `CAMERA` permission is declared in the manifest.
+  `http://localhost`, a secure context. `CAMERA` permission is declared in the manifest;
+- starts the background click service when the host starts playing. The click keeps
+  running with the screen off; stop it from the host stage or the notification.
 
 `npm run test:native` compiles `LanRelayServer` with `javac` and runs the real relay
 protocol against `dist/` on the JVM — no Android SDK needed. The Gradle build is the only
@@ -193,6 +205,19 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
 - **In-app self-test.** `RelayTest` opens a hidden client against the live room and
   checks the relay (including the phone's LAN address), WebSocket/handshake, host
   welcome, clock round trip and live snapshot — no second phone needed.
+- **Background click (Android host).** `MetronomePlaybackService` is a `mediaPlayback`
+  foreground service with a partial wake lock. It receives the current tempo program
+  from the host stage and writes a sample-accurate click stream to `AudioTrack`, so the
+  click continues with the screen off. The Android host uses this engine instead of Web
+  Audio; browsers keep the Web Audio scheduler.
+- **Mobile app shell.** Home, Setlists and Settings live behind a safe-area-aware bottom
+  tab bar; the marketing hero and desktop chrome are removed on phones. The host stage,
+  client stage and editor keep their own app bars with status-bar/cutout insets supplied
+  by the Android shell (or `env(safe-area-inset-*)` on iOS/PWA).
+- **Latency work.** Clicks are mapped through `AudioContext.getOutputTimestamp()` so the
+  device output latency is compensated, the client clock pings every second and bursts
+  again when the app becomes visible. The native background engine starts at the next
+  logical tick (including the downbeat grace window) instead of restarting the phase.
 
 ### Setlist and transition state machine
 
@@ -246,13 +271,18 @@ src/
   transport/
     broadcast-transport.ts  Same-device tabs (zero setup demo/tests)
     websocket-transport.ts  LAN relay client with reconnect
-  ui/                    Home, HostStage, ClientStage, SetlistEditor
-  native/lan-relay.ts    Capacitor bridge + status for the embedded relay
+  ui/                    Home, HostStage, ClientStage, SetlistEditor,
+                         BottomNav, SettingsScreen, RelayTest
+  native/
+    lan-relay.ts         Capacitor bridge + status for the embedded relay
+    background-metronome.ts  Bridge to the Android playback service
 android/app/src/main/java/com/bandpulse/app/
-  MainActivity.java      Registers LanRelayPlugin
+  MainActivity.java      Registers plugins; pushes safe-area insets into CSS
   LanRelayPlugin.java    Starts/stops the embedded server, reports LAN addresses
+  BackgroundMetronomePlugin.java  Starts/updates/stops background playback
   relay/LanRelayServer.java  In-process static server + WebSocket room relay
   relay/AndroidAssetSource.java  Serves assets/public from the APK
+  playback/MetronomePlaybackService.java  Foreground AudioTrack click engine
 server/index.mjs         HTTP static server + star WebSocket relay
 scripts/host.mjs         LAN/phone launcher with QR codes for each LAN URL
 scripts/termux-host.sh   Phone-only host for Android/Termux
@@ -310,10 +340,13 @@ implemented here. Sub-10 ms LAN RTT is well below a 16th note at 300 BPM (50 ms)
 the lookahead scheduler absorbs UI/network jitter.
 
 **Latency budget.** Web Audio `latencyHint: 'interactive'` typically adds 10–30 ms output
-latency on phones. That is constant on each device and does not accumulate. Clock offset
-error is roughly half the minimum observed RTT (often < 2 ms on a hotspot), far smaller
-than a subdivision. Bluetooth audio would be unusable for a shared click due to codec
-latency; Bluetooth transport (state only) is a different matter.
+latency on phones. The scheduler now maps host time through
+`AudioContext.getOutputTimestamp()` (or subtracts `baseLatency + outputLatency`) so the
+click is scheduled for when it is heard, not when it is rendered. That latency is constant
+on each device and does not accumulate. Clock offset error is roughly half the minimum
+observed RTT (often < 2 ms on a Wi-Fi/hotspot), far smaller than a subdivision. Bluetooth
+audio would be unusable for a shared click due to codec latency; Bluetooth transport
+(state only) is a different matter.
 
 **Online mode.** Playback never touches the network. Setlists/accounts can be layered
 on later as an optional adapter around `SetlistStore` with a queue-and-merge policy:
@@ -370,12 +403,15 @@ scanner overlay opened with camera/photo fallback, the in-app self-test passed o
 the same-device channel and a real LAN relay (relay + LAN address + host welcome + pong
 + live snapshot), `npm run host` started the relay and printed a terminal QR for each
 LAN address, `npm run test:native` served `dist/` and passed the full host/client
-handshake on the JVM, mobile 390×844 host/join screenshots rendered correctly, a debug
-APK built successfully against
-compileSdk 37 with `LanRelayPlugin` + `LanRelayServer` in the dex, and a full offline
-reload + host/client sync PASS with the network disabled at the browser level. The APK
-was build-verified and statically inspected; it has not been run on a physical phone in
-this environment.
+handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
+bottom tab shell and safe-area app bars, and a debug APK built successfully against
+compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
+`BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
+`mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
+`POST_NOTIFICATIONS` permissions. A full offline reload + host/client sync also PASSes
+with the network disabled at the browser level. The APK was build-verified and statically
+inspected; it has not been run on a physical phone in this environment, so the
+screen-off click timing still needs an on-device check.
 
 ---
 
@@ -383,16 +419,26 @@ this environment.
 
 - **Phone-only hosting:** a browser tab cannot open a listening socket. Android can host
   today either with the Capacitor app (embedded relay, one-tap) or with Termux
-  (`bash scripts/termux-host.sh`). The Android relay runs in the app process, so keep
-  the app foregrounded until a foreground service is added. iOS still needs its own
-  Capacitor project and native plugin; the transport interface is isolated so the
-  timing and setlist core stays unchanged.
+  (`bash scripts/termux-host.sh`). The relay still runs in the app process; while a click
+  is playing, the foreground playback service keeps that process alive, but if you are
+  idle on the home screen Android may still reclaim it. iOS still needs its own Capacitor
+  project and native plugin; the transport interface is isolated so the timing and
+  setlist core stays unchanged.
+- **Same Wi-Fi:** any normal router Wi-Fi works; turn on the hotspot only when there is no
+  shared network. Guest networks and routers with AP/client isolation can block phone-to-
+  phone traffic — use the host phone's hotspot or disable isolation in that case.
 - **Vercel cannot host the relay**, and an HTTPS Vercel page cannot open a plain `ws://`
   LAN socket. For offline multi-device rooms, use the relay-served LAN URL (the app now
   warns instead of silently failing); a trusted `wss://` relay is the alternative.
-- **Background tabs:** mobile browsers throttle/suspend background audio and timers.
-  Keep the client tab visible and the screen awake during a set. A native shell with a
-  foreground service is the robust solution.
+- **Background playback:** the Android **host** uses a foreground AudioTrack service, so
+  the current tempo keeps clicking with the screen off. Setlist auto-advance is driven by
+  the host engine, so leave the app open if the set must advance automatically; the
+  background service keeps the current song's tempo until the app returns. Android
+  **clients** still use Web Audio and should keep the app visible; client-side background
+  playback is not implemented. Browsers also throttle background tabs.
+- **Notification permission:** Android 13+ may ask for notification permission for the
+  playback notification. The service can still run if it is denied, but the ongoing
+  notification may not appear in the drawer.
 - **Clock sync quality** is shown as RTT on the client. Very congested Wi-Fi or a host
   under heavy CPU load can increase jitter; the lookahead queue still prevents
   cumulative drift but may reduce sync precision.

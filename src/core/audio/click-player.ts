@@ -64,6 +64,31 @@ export class ClickPlayer {
     return this.ctx?.currentTime ?? 0;
   }
 
+  /**
+   * Maps a local performance.now() timestamp to the AudioContext timeline.
+   * getOutputTimestamp includes the device's output latency, so the click is
+   * scheduled for when it will actually be heard rather than when it is
+   * rendered. Falls back to subtracting baseLatency/outputLatency.
+   */
+  audioTimeFor(localPerformanceMs: number): number {
+    const ctx = this.ctx;
+    if (!ctx) return 0;
+    const stamp =
+      typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
+    const contextTime = stamp?.contextTime;
+    const performanceTime = stamp?.performanceTime;
+    if (
+      contextTime !== undefined &&
+      performanceTime !== undefined &&
+      performanceTime > 0 &&
+      Number.isFinite(contextTime)
+    ) {
+      return contextTime + (localPerformanceMs - performanceTime) / 1000;
+    }
+    const latency = (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0);
+    return ctx.currentTime + (localPerformanceMs - performance.now()) / 1000 - latency;
+  }
+
   get outputLatencyMs(): number {
     const ctx = this.ctx;
     if (!ctx) return 0;

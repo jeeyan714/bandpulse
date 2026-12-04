@@ -176,6 +176,33 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
         </div>
       </header>
 
+      <div className="editor-mobile-actions">
+        <button className="secondary-button" onClick={exportSelected} disabled={!selected}>
+          <DownloadIcon size={16} />
+          Export
+        </button>
+        <label className="secondary-button file-button">
+          <UploadIcon size={16} />
+          Import
+          <input
+            type="file"
+            accept="application/json,.json"
+            onChange={(event) => {
+              void importFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </label>
+        <button
+          className="primary-button"
+          disabled={!selected || selected.songs.length === 0}
+          onClick={() => selected && onHost(selected.id)}
+        >
+          <PlayIcon size={18} />
+          Host this set
+        </button>
+      </div>
+
       {importError && (
         <div className="editor-error" role="alert">
           {importError}

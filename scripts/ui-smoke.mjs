@@ -197,7 +197,7 @@ async function main() {
       })()`,
     );
     await delay(120);
-    await evaluate(host, clickByText('hotspot / lan', '.transport-advanced .segmented button'));
+    await evaluate(host, clickByText('wi-fi / hotspot', '.transport-advanced .segmented button'));
     await delay(150);
     await evaluate(
       host,

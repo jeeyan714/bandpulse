@@ -82,7 +82,7 @@ export function RelayTest({ config, onClose }: Props) {
         if (!lanAddress) {
           setStep('relay', 'fail', 'No LAN address found');
           setRunning(false);
-          setSummary('Turn on the hotspot (or join Wi-Fi) so bandmates have an address to open.');
+          setSummary('Join a Wi-Fi network or turn on the hotspot so bandmates have an address to open.');
           return;
         }
 
@@ -101,7 +101,7 @@ export function RelayTest({ config, onClose }: Props) {
         setStep('relay', 'fail', `Could not open ${base}/api/health`);
         setRunning(false);
         setSummary(
-          'The relay address is not reachable. Check that both devices are on the same hotspot and the address is correct.',
+          'The relay address is not reachable. Check that both devices are on the same Wi-Fi or hotspot and the address is correct.',
         );
         return;
       }
@@ -167,7 +167,7 @@ export function RelayTest({ config, onClose }: Props) {
     timeout = setTimeout(() => {
       setStep('socket', 'fail', 'No response after 9 seconds');
       stop(
-        'No host response. Keep the host stage open on this room, or check that the bandmate is on the same hotspot.',
+        'No host response. Keep the host stage open on this room, or check that the bandmate is on the same Wi-Fi or hotspot.',
       );
     }, 9_000);
   }, [config]);

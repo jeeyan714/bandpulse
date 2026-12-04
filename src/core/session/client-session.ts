@@ -24,7 +24,7 @@ export interface ClientSessionState {
   stale: boolean;
 }
 
-const PING_INTERVAL_MS = 1_500;
+const PING_INTERVAL_MS = 1_000;
 const STATE_TIMEOUT_MS = 8_000;
 
 /**
@@ -44,7 +44,9 @@ export class ClientSession {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private helloTimer: ReturnType<typeof setInterval> | null = null;
   private watchdogTimer: ReturnType<typeof setInterval> | null = null;
+  private flushTimer: ReturnType<typeof setInterval> | null = null;
   private burstTimers: Array<ReturnType<typeof setTimeout>> = [];
+  private visibilityHandler: (() => void) | null = null;
   private seq = 0;
   private unsubscribe: Array<() => void> = [];
   private state: ClientSessionState;
@@ -82,6 +84,11 @@ export class ClientSession {
       }),
     );
 
+    // The engine schedules a short Web Audio lookahead; keep topping it up.
+    // Without this the first 140 ms burst would be the only clicks a client
+    // hears between host state broadcasts.
+    this.flushTimer = setInterval(() => this.engine.flush(), 25);
+
     this.watchdogTimer = setInterval(() => {
       if (this.lastStateAt > 0 && performance.now() - this.lastStateAt > STATE_TIMEOUT_MS) {
         if (!this.state.stale) {
@@ -99,6 +106,15 @@ export class ClientSession {
     this.helloTimer = setInterval(() => {
       if (!this.welcomed) this.sayHello();
     }, 2_000);
+
+    // Backgrounding throttles timers, so refresh the clock estimate as soon
+    // as the app is visible again instead of waiting for the next interval.
+    if (typeof document !== 'undefined') {
+      this.visibilityHandler = () => {
+        if (document.visibilityState === 'visible' && this.welcomed) this.burstPings();
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+    }
   }
 
   stop(): void {
@@ -109,9 +125,15 @@ export class ClientSession {
     if (this.pingTimer) clearInterval(this.pingTimer);
     if (this.helloTimer) clearInterval(this.helloTimer);
     if (this.watchdogTimer) clearInterval(this.watchdogTimer);
+    if (this.flushTimer) clearInterval(this.flushTimer);
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
     this.pingTimer = null;
     this.helloTimer = null;
     this.watchdogTimer = null;
+    this.flushTimer = null;
     this.engine.stop();
     this.transport.send({ type: 'bye', clientId: this.transport.localId }, 'host');
     this.transport.close();
@@ -210,11 +232,14 @@ export class ClientSession {
 
   private startPinging(): void {
     if (this.pingTimer) return;
-    const ping = () => this.ping();
+    this.burstPings();
+    this.pingTimer = setInterval(() => this.ping(), PING_INTERVAL_MS);
+  }
+
+  private burstPings(): void {
     for (let i = 0; i < 4; i += 1) {
-      this.burstTimers.push(setTimeout(ping, 60 + i * 180));
+      this.burstTimers.push(setTimeout(() => this.ping(), 40 + i * 120));
     }
-    this.pingTimer = setInterval(ping, PING_INTERVAL_MS);
   }
 
   private ping(): void {

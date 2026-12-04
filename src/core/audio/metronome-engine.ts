@@ -108,8 +108,10 @@ export class MetronomeEngine {
           song.subdivision,
           song.timeSignature.numerator,
         );
-        const audioTime = this.player.currentTime + (time - now) / 1000;
-        this.player.play(kind, audioTime);
+        // host time -> local performance time -> audio output time. Mapping
+        // through getOutputTimestamp accounts for the device's output latency.
+        const localPerformanceTime = performance.now() + (time - now);
+        this.player.play(kind, this.player.audioTimeFor(localPerformanceTime));
       }
       this.nextTick += 1;
     }

@@ -124,7 +124,7 @@ export function ClientStage({
             <p className="eyebrow">Joining room {config.roomCode}</p>
             <h1>Waiting for the host<span className="accent">…</span></h1>
             <p>
-              Keep this tab open. Make sure this device is on the same hotspot or LAN as the host,
+              Keep this tab open. Make sure this device is on the same Wi-Fi or hotspot as the host,
               and the room code matches.
             </p>
             <div className="joining-meta">

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import { ClickPlayer } from './core/audio/click-player';
 import { makeRoomCode } from './core/sync/protocol';
 import {
@@ -8,10 +10,12 @@ import {
   saveSettings,
 } from './core/storage';
 import type { AppSettings, Setlist } from './core/types';
+import { BottomNav, type AppTab } from './ui/BottomNav';
 import { HomeScreen, type HostLaunch, type JoinLaunch } from './ui/HomeScreen';
 import { HostStage } from './ui/HostStage';
 import { ClientStage } from './ui/ClientStage';
 import { SetlistEditor } from './ui/SetlistEditor';
+import { SettingsScreen } from './ui/SettingsScreen';
 import { buildJoinUrl, isLocalhostUrl } from './ui/qr';
 import { isRelayUsable } from './ui/relay';
 import {
@@ -20,7 +24,7 @@ import {
   type RelayStatus,
 } from './native/lan-relay';
 
-type View = 'home' | 'host' | 'client' | 'editor';
+type View = 'home' | 'host' | 'client' | 'editor' | 'settings';
 
 export interface SessionConfig {
   roomCode: string;
@@ -79,7 +83,31 @@ export function App() {
     document.documentElement.dataset.theme = settings.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute('content', settings.theme === 'light' ? '#f2f3ec' : '#05070c');
+    if (isNativeHost()) {
+      void StatusBar.setStyle({
+        style: settings.theme === 'light' ? Style.Light : Style.Dark,
+      }).catch(() => {
+        // The status-bar plugin is Android-only in this build.
+      });
+    }
   }, [settings.theme]);
+
+  useEffect(() => {
+    if (!isNativeHost()) return;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void CapacitorApp.addListener('backButton', () => {
+      if (view === 'home') {
+        void CapacitorApp.exitApp();
+      } else {
+        setView('home');
+      }
+    }).then((listener) => {
+      handle = listener;
+    });
+    return () => {
+      void handle?.remove();
+    };
+  }, [view]);
 
   const toggleTheme = useCallback(() => {
     setSettings((current) => ({
@@ -189,6 +217,7 @@ export function App() {
           onHost={launchHost}
           onJoin={launchJoin}
           onEditSetlists={() => setView('editor')}
+          onOpenSettings={() => setView('settings')}
           onHostSetlist={(setlistId) =>
             launchHost({
               roomCode: makeRoomCode(4),
@@ -250,6 +279,26 @@ export function App() {
               setlistId,
             });
           }}
+        />
+      )}
+
+      {view === 'settings' && (
+        <SettingsScreen
+          settings={settings}
+          onSettings={setSettings}
+          audioReady={audioReady}
+          onEnableAudio={enableAudio}
+          nativeRelay={nativeRelay}
+          onExit={() => setView('home')}
+        />
+      )}
+
+      {(view === 'home' || view === 'editor' || view === 'settings') && (
+        <BottomNav
+          active={(view === 'editor' ? 'setlists' : view === 'settings' ? 'settings' : 'home') as AppTab}
+          onChange={(tab) =>
+            setView(tab === 'home' ? 'home' : tab === 'setlists' ? 'editor' : 'settings')
+          }
         />
       )}
     </div>
