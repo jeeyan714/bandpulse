@@ -120,7 +120,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.0.1-release.apk`.
+is `BandPulse-1.0.2-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -248,11 +248,13 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   and delete controls on the title row, `Add song` no longer wraps, and the client footer
   splits transport and room actions across two balanced rows. A 390×844 layout audit found
   no touch targets under 44 px on Home or Settings.
-- **Join address, not localhost.** Android clients remember the last host relay, show a
-  **Host address** field on the Join tab, and label `ws://localhost:8787` as this
-  device’s own relay instead of silently joining it. **Find rooms** only scans a real
-  host relay. The host QR/link is built directly from the relay plugin’s detected Wi-Fi
-  address, so it does not depend on a health fetch that could fall back to localhost.
+- **Automatic LAN pairing.** On Android, the Join tab scans the local Wi-Fi/hotspot for a
+  BandPulse relay, lists open rooms and fills the relay plus room code for you. The host
+  address is only a fallback under **Change**; `ws://localhost:8787` is labelled as this
+  device’s own relay and is never used for a remote host. The last host is remembered for
+  instant rejoin. The host relay starts only when the host stage opens, so a client or a
+  parallel app instance cannot steal port 8787. The host QR/link is built directly from
+  the relay plugin’s detected Wi-Fi address.
 - **Per-device sync calibration.** The client stage has a **Sync offset** control
   (− earlier, + later). It shifts only this device’s scheduled clicks, compensates for
   different audio output latencies, and is saved locally. It cannot make two independent
@@ -460,21 +462,23 @@ Last verified in this repo: typecheck clean, 51/51 tests, production build OK, r
 smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
-scanner overlay opened with camera/photo fallback, the in-app self-test passed on both
+scanner overlay opened with camera/photo fallback, the Join tab auto-queried the relay and
+prefilled the open room, the in-app self-test passed on both
 the same-device channel and a real LAN relay (relay + LAN address + host welcome + pong
 + live snapshot), `npm run host` started the relay and printed a terminal QR for each
 LAN address, `npm run test:native` served `dist/` and passed the full host/client
 handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.0.1 version footer rendered, the client stage showed the Sync offset control,
+the v1.0.2 version footer rendered, the client stage showed the Sync offset control,
 the host minimised into the docked mini-player and stopped
 from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches the
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 3, R8-minified) built successfully against
-compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
+and a signed release APK (versionCode 4, R8-minified) built successfully against
+compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
+`LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
 `POST_NOTIFICATIONS` permissions. A full offline reload + host/client sync also PASSes

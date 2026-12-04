@@ -22,6 +22,8 @@ import { isRelayUsable } from './ui/relay';
 import {
   ensureNativeRelay,
   isNativeHost,
+  nativeRelayStatus,
+  stopNativeRelay,
   type RelayStatus,
 } from './native/lan-relay';
 import { requestNotificationPermission } from './native/permissions';
@@ -68,6 +70,9 @@ export function App() {
     setHostConfig(null);
     setHostPlayback(null);
     setView('home');
+    if (isNativeHost()) {
+      void stopNativeRelay().then((status) => setNativeRelay(status));
+    }
   }, []);
   const playerRef = useRef<ClickPlayer | null>(null);
   if (!playerRef.current) playerRef.current = new ClickPlayer();
@@ -87,7 +92,9 @@ export function App() {
     if (!isNativeHost()) return;
     void requestNotificationPermission();
     let cancelled = false;
-    void ensureNativeRelay().then((status) => {
+    // Read the addresses without binding port 8787. A client must not take
+    // the port before the host stage opens.
+    void nativeRelayStatus().then((status) => {
       if (!cancelled) setNativeRelay(status);
     });
     return () => {
@@ -171,6 +178,12 @@ export function App() {
   const launchHost = (launch: HostLaunch) => {
     const roomCode = launch.roomCode || makeRoomCode(4);
     void enableAudio();
+    if (isNativeHost() && launch.transport === 'lan') {
+      // Start the relay only when this instance becomes a LAN host.
+      void ensureNativeRelay().then((status) => {
+        if (status) setNativeRelay(status);
+      });
+    }
     setHostConfig({
       roomCode,
       transport: launch.transport,
@@ -188,6 +201,13 @@ export function App() {
     if (hostConfig) {
       setHostConfig(null);
       setHostPlayback(null);
+    }
+    if (isNativeHost()) {
+      // A client does not need its own relay. Free port 8787 so a parallel
+      // host instance can bind it.
+      void stopNativeRelay().then((status) => {
+        if (status) setNativeRelay(status);
+      });
     }
     await enableAudio();
     setJoinConfig({
