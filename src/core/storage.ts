@@ -197,6 +197,7 @@ export function loadSettings(): AppSettings {
           ? parsed.volume
           : 0.9,
       clickSound:
+        parsed.clickSound === 'mechanical' ||
         parsed.clickSound === 'beep' ||
         parsed.clickSound === 'wood' ||
         parsed.clickSound === 'tick'

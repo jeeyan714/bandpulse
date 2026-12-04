@@ -23,6 +23,7 @@ import {
   isNativeHost,
   type RelayStatus,
 } from './native/lan-relay';
+import { requestNotificationPermission } from './native/permissions';
 
 type View = 'home' | 'host' | 'client' | 'editor' | 'settings';
 
@@ -66,6 +67,7 @@ export function App() {
 
   useEffect(() => {
     if (!isNativeHost()) return;
+    void requestNotificationPermission();
     let cancelled = false;
     void ensureNativeRelay().then((status) => {
       if (!cancelled) setNativeRelay(status);
@@ -91,7 +93,7 @@ export function App() {
         // The status-bar plugin is Android-only in this build.
       });
     }
-  }, [settings.theme]);
+  }, [settings.theme, settings.accent]);
 
   useEffect(() => {
     if (!isNativeHost()) return;
@@ -285,7 +287,6 @@ export function App() {
             onSettings={setSettings}
             audioReady={audioReady}
             onEnableAudio={enableAudio}
-            nativeRelay={nativeRelay}
             onExit={() => setView('home')}
           />
         </div>

@@ -1,15 +1,13 @@
 import type { AppSettings, ClickSound } from '../core/types';
 import { ACCENT_OPTIONS, CLICK_SOUND_OPTIONS } from '../core/types';
-import type { RelayStatus } from '../native/lan-relay';
 import { Dropdown } from './Dropdown';
-import { ArrowLeftIcon, MoonIcon, MusicIcon, SoundIcon, SunIcon, WifiIcon } from './icons';
+import { ArrowLeftIcon, MoonIcon, MusicIcon, SoundIcon, SunIcon } from './icons';
 
 interface Props {
   settings: AppSettings;
   onSettings: (settings: AppSettings) => void;
   audioReady: boolean;
   onEnableAudio: () => Promise<boolean>;
-  nativeRelay: RelayStatus | null;
   onExit: () => void;
 }
 
@@ -18,7 +16,6 @@ export function SettingsScreen({
   onSettings,
   audioReady,
   onEnableAudio,
-  nativeRelay,
   onExit,
 }: Props) {
   const update = (patch: Partial<AppSettings>) => onSettings({ ...settings, ...patch });
@@ -52,11 +49,6 @@ export function SettingsScreen({
             <span className="settings-row-dot" aria-hidden />
             <div>
               <strong>{audioReady ? 'Audio ready' : 'Audio not enabled'}</strong>
-              <span>
-                {audioReady
-                  ? 'The click will play on this device.'
-                  : 'Required by mobile browsers before playback.'}
-              </span>
             </div>
           </div>
 
@@ -111,22 +103,6 @@ export function SettingsScreen({
               placeholder="Bandleader"
             />
           </label>
-
-          <div className="settings-info">
-            <WifiIcon size={20} />
-            <div>
-              <strong>
-                {nativeRelay?.running ? 'This phone can host' : 'Same Wi-Fi / hotspot'}
-              </strong>
-              <span>
-                {nativeRelay?.running
-                  ? nativeRelay.addresses[0]
-                    ? `Local relay at http://${nativeRelay.addresses[0]}:${nativeRelay.port}`
-                    : 'Join Wi-Fi or turn on the hotspot to get an address.'
-                  : 'Use the same Wi-Fi network as the band, or the host phone’s hotspot.'}
-              </span>
-            </div>
-          </div>
         </section>
 
         <section className="settings-card">
@@ -142,7 +118,6 @@ export function SettingsScreen({
             >
               <MoonIcon size={22} />
               <strong>Dark</strong>
-              <span>Stage lighting</span>
             </button>
             <button
               className={`theme-choice ${settings.theme === 'light' ? 'active' : ''}`}
@@ -151,7 +126,6 @@ export function SettingsScreen({
             >
               <SunIcon size={22} />
               <strong>Light</strong>
-              <span>Daylight rehearsal</span>
             </button>
           </div>
 
@@ -174,9 +148,7 @@ export function SettingsScreen({
           </div>
         </section>
 
-        <p className="settings-footnote">
-          BandPulse · Offline-first band metronome · Setlists stay on this device.
-        </p>
+        <p className="settings-footnote">BandPulse v{__APP_VERSION__}</p>
       </main>
     </div>
   );

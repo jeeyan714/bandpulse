@@ -383,7 +383,11 @@ public class MetronomePlaybackService extends Service {
     private void ensureClicks(String sound) {
         if (sound.equals(currentSound) && accentClick != null) return;
         currentSound = sound;
-        if ("beep".equals(sound)) {
+        if ("mechanical".equals(sound)) {
+            accentClick = renderClick(2200f, 1.0f, 0.022f, 0.55f, "triangle", 0.4f);
+            beatClick = renderClick(1650f, 0.7f, 0.018f, 0.42f, "triangle", 0.3f);
+            subClick = renderClick(1200f, 0.28f, 0.012f, 0.2f, "triangle", 0.18f);
+        } else if ("beep".equals(sound)) {
             accentClick = renderClick(1318f, 0.8f, 0.065f, 0.01f, "sine", 0f);
             beatClick = renderClick(988f, 0.5f, 0.055f, 0.005f, "sine", 0f);
             subClick = renderClick(740f, 0.2f, 0.04f, 0f, "sine", 0f);

@@ -8,7 +8,7 @@ export type Subdivision = 1 | 2 | 3 | 4;
 export type TimeSignatureDenominator = 4 | 8;
 export type ThemeMode = 'dark' | 'light';
 export type AccentId = 'lime' | 'amber' | 'sky' | 'violet' | 'rose' | 'cyan';
-export type ClickSound = 'classic' | 'beep' | 'wood' | 'tick';
+export type ClickSound = 'classic' | 'mechanical' | 'beep' | 'wood' | 'tick';
 
 export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; swatch: string }> = [
   { id: 'lime', label: 'Lime', swatch: '#c2ff45' },
@@ -20,6 +20,7 @@ export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; swatch: string
 ];
 
 export const CLICK_SOUND_OPTIONS: Array<{ id: ClickSound; label: string }> = [
+  { id: 'mechanical', label: 'Mechanical' },
   { id: 'classic', label: 'Classic' },
   { id: 'beep', label: 'Beep' },
   { id: 'wood', label: 'Woodblock' },

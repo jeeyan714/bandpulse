@@ -557,13 +557,17 @@ function TransportPicker({
             : 'Wi-Fi / hotspot';
   const detail = embedded
     ? nativeRelay?.addresses[0]
-      ? `http://${nativeRelay.addresses[0]}:${nativeRelay.port}`
-      : 'Join a Wi-Fi network or turn on the hotspot to get a LAN address.'
+      ? 'Ready to host'
+      : 'Join Wi-Fi or turn on the hotspot.'
     : value === 'local'
       ? 'Host and client tabs in this browser.'
-      : relayState === 'fail'
-        ? (problem ?? 'Relay unreachable — check the address.')
-        : relayUrl;
+      : relayState === 'ok'
+        ? 'Ready for bandmates'
+        : relayState === 'checking'
+          ? 'Checking connection…'
+          : relayState === 'fail'
+            ? (problem ?? 'Connection needs attention.')
+            : 'Same Wi-Fi or hotspot.';
 
   return (
     <div className={`transport-picker ${compact ? 'compact' : ''}`}>

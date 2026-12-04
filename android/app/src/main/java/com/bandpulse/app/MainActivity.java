@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(LanRelayPlugin.class);
         registerPlugin(BackgroundMetronomePlugin.class);
+        registerPlugin(PermissionsPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         installSafeArea();

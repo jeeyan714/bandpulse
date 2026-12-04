@@ -256,7 +256,8 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
 - Client view: read-only BPM/song/beat mirror, clock-lock and RTT indicators, explicit
   audio-enable button.
 - Dark/light theme toggle (persisted, no flash on reload).
-- Four offline-synthesized click tones per device: Classic, Beep, Woodblock, Tick.
+- Five offline-synthesized click tones per device: Mechanical, Classic, Beep, Woodblock,
+  Tick. Mechanical is the sharp analog-metronome tick most players expect.
 - PWA install + build-versioned service-worker precache for offline reloads.
 
 ---
@@ -291,6 +292,7 @@ android/app/src/main/java/com/bandpulse/app/
   MainActivity.java      Registers plugins; pushes safe-area insets into CSS
   LanRelayPlugin.java    Starts/stops the embedded server, reports LAN addresses
   BackgroundMetronomePlugin.java  Starts/updates/stops background playback
+  PermissionsPlugin.java  Requests the Android notification permission
   relay/LanRelayServer.java  In-process static server + WebSocket room relay
   relay/AndroidAssetSource.java  Serves assets/public from the APK
   playback/MetronomePlaybackService.java  Foreground AudioTrack click engine
@@ -415,8 +417,9 @@ the same-device channel and a real LAN relay (relay + LAN address + host welcome
 + live snapshot), `npm run host` started the relay and printed a terminal QR for each
 LAN address, `npm run test:native` served `dist/` and passed the full host/client
 handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
-bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, and a debug
-APK built successfully against
+bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
+switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
+the version footer rendered, and a debug APK built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
@@ -448,9 +451,10 @@ screen-off click timing still needs an on-device check.
   background service keeps the current song's tempo until the app returns. Android
   **clients** still use Web Audio and should keep the app visible; client-side background
   playback is not implemented. Browsers also throttle background tabs.
-- **Notification permission:** Android 13+ may ask for notification permission for the
-  playback notification. The service can still run if it is denied, but the ongoing
-  notification may not appear in the drawer.
+- **Notification permission:** the Android shell requests notification permission at
+  launch through the `Permissions` plugin so the playback notification can appear. If it
+  is denied, the foreground service can still run but Android may hide the ongoing
+  notification. Camera permission is requested by the WebView when the QR scanner opens.
 - **Clock sync quality** is shown as RTT on the client. Very congested Wi-Fi or a host
   under heavy CPU load can increase jitter; the lookahead queue still prevents
   cumulative drift but may reduce sync precision.

@@ -18,6 +18,11 @@ type Profile = Record<ClickKind, ClickSpec>;
  * different tones (e.g. drummer gets a woodblock, guitarist a beep).
  */
 const PROFILES: Record<ClickSound, Profile> = {
+  mechanical: {
+    accent: { freq: 2200, gain: 1.0, decay: 0.022, noise: 0.55, wave: 'triangle', overtone: 0.4 },
+    beat: { freq: 1650, gain: 0.7, decay: 0.018, noise: 0.42, wave: 'triangle', overtone: 0.3 },
+    sub: { freq: 1200, gain: 0.28, decay: 0.012, noise: 0.2, wave: 'triangle', overtone: 0.18 },
+  },
   classic: {
     accent: { freq: 1568, gain: 1.0, decay: 0.032, noise: 0.35, overtone: 0.18 },
     beat: { freq: 1046, gain: 0.62, decay: 0.026, noise: 0.16, overtone: 0.18 },
