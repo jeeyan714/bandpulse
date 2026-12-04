@@ -25,6 +25,20 @@ export function isRelayUsable(url: string, pageProtocol?: string): boolean {
   return relayUrlProblem(url, pageProtocol) === null;
 }
 
+/**
+ * True for a relay address that points at the device itself. On an Android
+ * client this is its own embedded relay, not the host, so joining with it can
+ * never reach another phone.
+ */
+export function isLoopbackRelay(url: string): boolean {
+  try {
+    const host = new URL(url.trim()).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0';
+  } catch {
+    return false;
+  }
+}
+
 export function isHttpsPage(): boolean {
   return window.location.protocol === 'https:';
 }

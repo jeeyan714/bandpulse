@@ -157,6 +157,14 @@ export class ClientSession {
     return performance.now() + this.clock.offset;
   }
 
+  /**
+   * Per-device audio alignment. This does not change the clock estimate or
+   * the on-screen beat; it only shifts when this device's click is scheduled.
+   */
+  setDelayMs(ms: number): void {
+    this.engine.setScheduleOffset(ms);
+  }
+
   private sayHello(): void {
     this.transport.send(
       { type: 'hello', clientId: this.transport.localId, name: this.name },

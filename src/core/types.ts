@@ -108,6 +108,11 @@ export interface AppSettings {
   relayUrl: string;
   /** Remembers the last chosen room transport when hosting from a setlist. */
   transport: 'local' | 'lan';
+  /**
+   * Client only: extra milliseconds added to scheduled clicks. Compensates
+   * for the difference between this device's audio output and the host's.
+   */
+  clientDelayMs: number;
   volume: number;
   clickSound: ClickSound;
   theme: ThemeMode;

@@ -78,9 +78,24 @@ describe('MetronomeEngine scheduling', () => {
     setAudioTime(0.4);
     engine.flush();
     expect(played).toHaveLength(2);
-    // Host 1500ms is 0.1s after the 1400ms wake-up, at audio time 0.5s.
     expect(played[1].kind).toBe('beat');
     expect(played[1].when).toBeCloseTo(0.5, 5);
+  });
+
+  it('shifts scheduled clicks by the client calibration offset', () => {
+    const { player, played, setAudioTime } = makePlayer();
+    let now = 1000;
+    const engine = new MetronomeEngine({ player, hostNow: () => now });
+    engine.setScheduleOffset(50);
+    engine.setSnapshot(makeSnapshot());
+    expect(played).toHaveLength(1);
+    expect(played[0].when).toBeCloseTo(0.05, 4);
+
+    now = 1400;
+    setAudioTime(0.4);
+    engine.flush();
+    expect(played[1].kind).toBe('beat');
+    expect(played[1].when).toBeCloseTo(0.55, 5);
   });
 
   it('emits subdivision ticks at the correct spacing', () => {

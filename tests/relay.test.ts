@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultRelayUrl } from '../src/transport/websocket-transport';
-import { isRelayUsable, relayUrlProblem } from '../src/ui/relay';
+import { isLoopbackRelay, isRelayUsable, relayUrlProblem } from '../src/ui/relay';
 
 function location(overrides: Partial<Location>): Location {
   return {
@@ -32,6 +32,16 @@ describe('relay URL validation', () => {
   it('rejects empty and non-websocket addresses', () => {
     expect(relayUrlProblem('', 'http:')).toContain('Enter');
     expect(relayUrlProblem('http://192.168.1.5:8787', 'http:')).toContain('ws://');
+  });
+
+  it('recognises addresses that only point back at this device', () => {
+    expect(isLoopbackRelay('ws://localhost:8787')).toBe(true);
+    expect(isLoopbackRelay('ws://127.0.0.1:8787')).toBe(true);
+    expect(isLoopbackRelay('ws://[::1]:8787')).toBe(true);
+    expect(isLoopbackRelay('ws://192.168.1.9:8787')).toBe(false);
+    expect(isLoopbackRelay('wss://relay.example')).toBe(false);
+    expect(isLoopbackRelay('')).toBe(false);
+    expect(isLoopbackRelay('not a url')).toBe(false);
   });
 });
 

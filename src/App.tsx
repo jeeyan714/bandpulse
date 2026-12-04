@@ -48,10 +48,9 @@ export interface HostPlaybackSummary {
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     const loaded = loadSettings();
-    // The Android shell embeds the relay, so LAN hosting is the sensible default.
-    return isNativeHost()
-      ? { ...loaded, transport: 'lan', relayUrl: 'ws://localhost:8787' }
-      : loaded;
+    // The Android shell embeds the relay, so LAN is the sensible default, but
+    // keep a saved host address: a client app needs it to rejoin next launch.
+    return isNativeHost() ? { ...loaded, transport: 'lan' } : loaded;
   });
   const [setlists, setSetlists] = useState<Setlist[]>(() => loadSetlists());
   const [view, setView] = useState<View>('home');
@@ -206,10 +205,15 @@ export function App() {
     ? setlists.find((s) => s.id === hostConfig.setlistId)
     : null;
 
-  // Setlist shortcuts have no room form, so fall back to the zero-setup local
-  // channel if the remembered LAN relay is missing or blocked.
-  const shortcutTransport: 'local' | 'lan' =
-    settings.transport === 'lan' && isRelayUsable(settings.relayUrl) ? 'lan' : 'local';
+  // Setlist shortcuts have no room form. Android always uses its embedded
+  // relay; browsers fall back to the zero-setup local channel when the saved
+  // LAN relay is missing or blocked.
+  const shortcutRelayUrl = isNativeHost() ? 'ws://localhost:8787' : settings.relayUrl;
+  const shortcutTransport: 'local' | 'lan' = isNativeHost()
+    ? 'lan'
+    : settings.transport === 'lan' && isRelayUsable(shortcutRelayUrl)
+      ? 'lan'
+      : 'local';
 
   // Termux/dev often opens the host page on localhost; ask the relay which LAN
   // address it is bound to so the shared QR/link is reachable from phones.
@@ -217,6 +221,18 @@ export function App() {
     setLanOrigin('');
     if (!hostConfig || hostConfig.transport !== 'lan') return;
     if (!isLocalhostUrl(window.location.href)) return;
+
+    // Android: the relay plugin already enumerates the usable LAN IPv4
+    // addresses. Use that directly so the QR never falls back to localhost if
+    // /api/health is slow, blocked by a WebView quirk, or races app startup.
+    if (isNativeHost() && nativeRelay?.running) {
+      const address = nativeRelay.addresses.find((ip) => !ip.startsWith('169.254.'));
+      if (address) {
+        setLanOrigin(`http://${address}:${nativeRelay.port}`);
+        return;
+      }
+    }
+
     const relayBase = (hostConfig.relayUrl || '').replace(/^ws/, 'http').replace(/\/$/, '');
     if (!relayBase) return;
     let cancelled = false;
@@ -236,7 +252,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [hostConfig]);
+  }, [hostConfig, nativeRelay]);
 
   const shareConfig: SessionConfig | null = hostConfig
     ? lanOrigin
@@ -275,7 +291,7 @@ export function App() {
             launchHost({
               roomCode: makeRoomCode(4),
               transport: shortcutTransport,
-              relayUrl: settings.relayUrl,
+              relayUrl: shortcutRelayUrl,
               hostName: settings.hostName,
               setlistId,
             })
@@ -315,6 +331,10 @@ export function App() {
           onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
           volume={settings.volume}
           onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
+          delayMs={settings.clientDelayMs}
+          onDelayMs={(clientDelayMs) =>
+            setSettings((current) => ({ ...current, clientDelayMs }))
+          }
         />
       )}
 
@@ -328,7 +348,7 @@ export function App() {
               launchHost({
                 roomCode: makeRoomCode(4),
                 transport: shortcutTransport,
-                relayUrl: settings.relayUrl,
+                relayUrl: shortcutRelayUrl,
                 hostName: settings.hostName,
                 setlistId,
               });

@@ -120,7 +120,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.0.0-release.apk`.
+is `BandPulse-1.0.1-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -248,6 +248,16 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   and delete controls on the title row, `Add song` no longer wraps, and the client footer
   splits transport and room actions across two balanced rows. A 390×844 layout audit found
   no touch targets under 44 px on Home or Settings.
+- **Join address, not localhost.** Android clients remember the last host relay, show a
+  **Host address** field on the Join tab, and label `ws://localhost:8787` as this
+  device’s own relay instead of silently joining it. **Find rooms** only scans a real
+  host relay. The host QR/link is built directly from the relay plugin’s detected Wi-Fi
+  address, so it does not depend on a health fetch that could fall back to localhost.
+- **Per-device sync calibration.** The client stage has a **Sync offset** control
+  (− earlier, + later). It shifts only this device’s scheduled clicks, compensates for
+  different audio output latencies, and is saved locally. It cannot make two independent
+  outputs sample-locked: Bluetooth adds 100–300 ms, and two apps sharing one speaker will
+  always need one output muted or carefully calibrated.
 - **Click resilience.** The Web Audio lookahead is 300 ms with a late-tick grace window,
   so a briefly busy main thread plays a late tick instead of dropping it. The audio
   context resumes on focus/visibility/first tap, and clients re-seat after a material
@@ -264,6 +274,9 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   device output latency is compensated, the client clock pings every second and bursts
   again when the app becomes visible. The native background engine starts at the next
   logical tick (including the downbeat grace window) instead of restarting the phase.
+  The client **Sync offset** trims the remaining device-to-host difference; on a LAN the
+  network is usually under a few milliseconds, so audio output latency is the term you
+  actually hear. Calibrate once per device with the slider, not per song.
 
 ### Setlist and transition state machine
 
@@ -407,7 +420,7 @@ covers offline sharing today. A cloud sync adapter must never block `HostEngine`
 ## Verification
 
 ```bash
-npm test              # 49 unit + integration tests
+npm test              # 51 unit + integration tests
 npm run typecheck
 npm run build
 npm run test:relay    # spawns the real relay; checks handshake/routing/disconnect
@@ -443,7 +456,7 @@ npm run host          # build if needed, serve + relay, print LAN QR codes
   reloads from the service worker, hosts a room and checks that a second offline tab can
   join and follow a live BPM edit.
 
-Last verified in this repo: typecheck clean, 49/49 tests, production build OK, relay
+Last verified in this repo: typecheck clean, 51/51 tests, production build OK, relay
 smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
@@ -454,20 +467,22 @@ LAN address, `npm run test:native` served `dist/` and passed the full host/clien
 handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the version footer rendered, the host minimised into the docked mini-player and stopped
+the v1.0.1 version footer rendered, the client stage showed the Sync offset control,
+the host minimised into the docked mini-player and stopped
 from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches the
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 2, R8-minified) built successfully against
+and a signed release APK (versionCode 3, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin`, `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
 `mediaPlayback` foreground-service type, `WAKE_LOCK`, `FOREGROUND_SERVICE` and
 `POST_NOTIFICATIONS` permissions. A full offline reload + host/client sync also PASSes
-with the network disabled at the browser level. The APKs were build-verified and statically
-inspected; the release APK has not been run on a physical phone in this environment, so
-R8-minified plugin loading, the camera permission and screen-off click timing still need
-an on-device check.
+with the network disabled at the browser level. The APK was build-verified and statically
+inspected; it has not been run on a physical phone in this environment, so R8-minified
+plugin loading, the native join-address defaults, the camera permission and screen-off
+click timing still need an on-device check. The client sync offset itself is unit-tested
+at the scheduler level.
 
 ---
 

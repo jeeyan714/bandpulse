@@ -2000,6 +2000,60 @@ input[type='range'] {
   color: var(--muted-2);
   font-size: 10.5px;
 }
+
+.client-delay {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.client-delay-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.client-delay-head strong {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.client-delay-head span {
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.client-delay-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.client-delay-controls .secondary-button {
+  min-width: 56px;
+  padding: 0 10px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.client-delay-controls input[type='range'] {
+  width: 100%;
+  min-width: 0;
+}
+
+.client-delay p {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
 .sync-state {
   display: inline-flex;
   align-items: center;

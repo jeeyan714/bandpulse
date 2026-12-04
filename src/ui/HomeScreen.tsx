@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { makeRoomCode } from '../core/sync/protocol';
 import type { AppSettings, Setlist } from '../core/types';
 import { defaultRelayUrl } from '../transport/websocket-transport';
-import { isHttpsPage, relayUrlProblem } from './relay';
+import { isHttpsPage, isLoopbackRelay, relayUrlProblem } from './relay';
 import { parsePairingPayload } from './qr';
 import { QrScanner } from './QrScanner';
 import { Dropdown } from './Dropdown';
@@ -81,7 +81,22 @@ export function HomeScreen({
     window.location.port !== '4173';
   const autoLan = settings.transport === 'lan' || nativeApp || servedByRelay;
   const [hostTransport, setHostTransport] = useState<'local' | 'lan'>(autoLan ? 'lan' : 'local');
-  const [relayUrl, setRelayUrl] = useState(prefillRelay || settings.relayUrl || defaultRelayUrl());
+  const pageRelay = defaultRelayUrl();
+  const embeddedRelay = 'ws://localhost:8787';
+  // Hosting uses the relay on this device. Joining must use the *host's*
+  // address; a loopback address would only reach this device's own relay.
+  const savedJoinRelay =
+    settings.relayUrl.trim() &&
+    !(nativeApp && isLoopbackRelay(settings.relayUrl))
+      ? settings.relayUrl.trim()
+      : '';
+  const pageJoinRelay = nativeApp && isLoopbackRelay(pageRelay) ? '' : pageRelay;
+  const [hostRelayUrl, setHostRelayUrl] = useState(
+    nativeApp ? embeddedRelay : pageJoinRelay || settings.relayUrl || pageRelay,
+  );
+  const [joinRelayUrl, setJoinRelayUrl] = useState(
+    prefillRelay || savedJoinRelay || pageJoinRelay,
+  );
   // Start in free play: a fresh host gets one continuous tempo instead of
   // immediately inheriting the demo setlist's auto-advance gaps.
   const [setlistId, setSetlistId] = useState<string>('');
@@ -112,19 +127,22 @@ export function HomeScreen({
       return;
     }
     if (hostTransport === 'lan') {
-      const problem = relayUrlProblem(relayUrl);
+      const value = hostRelayUrl.trim();
+      const problem = relayUrlProblem(value);
       if (problem) {
         setError(problem);
         return;
       }
-      commitSettings({ relayUrl, transport: 'lan' });
+      // Keep the join address separate from the host address on Android, so
+      // hosting on localhost does not wipe the last host phone we joined.
+      commitSettings(nativeApp ? { transport: 'lan' } : { relayUrl: value, transport: 'lan' });
     } else {
       commitSettings({ transport: 'local' });
     }
     onHost({
       roomCode,
       transport: hostTransport,
-      relayUrl: relayUrl || defaultRelayUrl(),
+      relayUrl: hostRelayUrl.trim() || defaultRelayUrl(),
       hostName: hostName.trim(),
       setlistId: setlistId || null,
     });
@@ -140,17 +158,30 @@ export function HomeScreen({
       return;
     }
     if (joinTransport === 'lan') {
-      const problem = relayUrlProblem(relayUrl);
+      const value = joinRelayUrl.trim();
+      if (nativeApp && !value) {
+        setError(
+          'Enter the host phone’s Wi-Fi address — it is shown on the host’s Invite screen.',
+        );
+        return;
+      }
+      if (nativeApp && isLoopbackRelay(value)) {
+        setError(
+          'This is this phone’s own relay. Enter the host phone’s Wi-Fi address — it is on the host’s Invite screen.',
+        );
+        return;
+      }
+      const problem = relayUrlProblem(value);
       if (problem) {
         setError(problem);
         return;
       }
-      commitSettings({ relayUrl, transport: 'lan' });
+      commitSettings({ relayUrl: value, transport: 'lan' });
     }
     onJoin({
       roomCode: joinCode.trim().toUpperCase(),
       transport: joinTransport,
-      relayUrl: relayUrl || defaultRelayUrl(),
+      relayUrl: joinRelayUrl.trim() || defaultRelayUrl(),
       name: joinName.trim(),
     });
   };
@@ -164,7 +195,7 @@ export function HomeScreen({
     }
     setJoinCode(target.roomCode);
     setJoinTransport(target.transport);
-    if (target.relayUrl) setRelayUrl(target.relayUrl);
+    if (target.relayUrl) setJoinRelayUrl(target.relayUrl);
     setError('');
   };
 
@@ -177,10 +208,17 @@ export function HomeScreen({
   };
 
   const discoverRooms = async () => {
+    const value = joinRelayUrl.trim();
+    if (!value || (nativeApp && isLoopbackRelay(value))) {
+      setError(
+        'Enter the host phone’s Wi-Fi address first — it is shown on the host’s Invite screen.',
+      );
+      return;
+    }
     setDiscovering(true);
     setError('');
     try {
-      const base = (relayUrl || defaultRelayUrl()).replace(/^ws/, 'http').replace(/\/$/, '');
+      const base = value.replace(/^ws/, 'http').replace(/\/$/, '');
       const response = await fetch(`${base}/api/rooms`, {
         signal: AbortSignal.timeout(4_000),
       });
@@ -310,10 +348,11 @@ export function HomeScreen({
                 </div>
 
                 <TransportPicker
+                  mode="host"
                   value={hostTransport}
                   onChange={setHostTransport}
-                  relayUrl={relayUrl}
-                  onRelayUrl={setRelayUrl}
+                  relayUrl={hostRelayUrl}
+                  onRelayUrl={setHostRelayUrl}
                   httpsPage={httpsPage}
                   nativeRelay={nativeRelay}
                   nativeApp={nativeApp}
@@ -364,16 +403,18 @@ export function HomeScreen({
                       onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
                       placeholder="ABCD"
                     />
-                    {joinTransport === 'lan' && (
-                      <button
-                        className="text-button"
-                        onClick={() => void discoverRooms()}
-                        disabled={discovering || Boolean(relayUrlProblem(relayUrl))}
-                        title={relayUrlProblem(relayUrl) ?? undefined}
-                      >
-                        {discovering ? 'Scanning…' : 'Find rooms'}
-                      </button>
-                    )}
+                    {joinTransport === 'lan' &&
+                      joinRelayUrl.trim() &&
+                      !(nativeApp && isLoopbackRelay(joinRelayUrl)) && (
+                        <button
+                          className="text-button"
+                          onClick={() => void discoverRooms()}
+                          disabled={discovering || Boolean(relayUrlProblem(joinRelayUrl))}
+                          title={relayUrlProblem(joinRelayUrl) ?? undefined}
+                        >
+                          {discovering ? 'Scanning…' : 'Find rooms'}
+                        </button>
+                      )}
                   </div>
                   {rooms.length > 0 && (
                     <div className="room-results">
@@ -403,10 +444,16 @@ export function HomeScreen({
                 </label>
 
                 <TransportPicker
+                  mode="join"
+                  defaultOpen={
+                    nativeApp &&
+                    joinTransport === 'lan' &&
+                    (!joinRelayUrl.trim() || isLoopbackRelay(joinRelayUrl))
+                  }
                   value={joinTransport}
                   onChange={setJoinTransport}
-                  relayUrl={relayUrl}
-                  onRelayUrl={setRelayUrl}
+                  relayUrl={joinRelayUrl}
+                  onRelayUrl={setJoinRelayUrl}
                   httpsPage={httpsPage}
                   nativeRelay={nativeRelay}
                   nativeApp={nativeApp}
@@ -481,6 +528,8 @@ export function HomeScreen({
 }
 
 function TransportPicker({
+  mode = 'host',
+  defaultOpen = false,
   value,
   onChange,
   relayUrl,
@@ -490,6 +539,8 @@ function TransportPicker({
   nativeRelay,
   nativeApp,
 }: {
+  mode?: 'host' | 'join';
+  defaultOpen?: boolean;
   value: 'local' | 'lan';
   onChange: (value: 'local' | 'lan') => void;
   relayUrl: string;
@@ -499,9 +550,15 @@ function TransportPicker({
   nativeRelay?: RelayStatus | null;
   nativeApp?: boolean;
 }) {
+  const isJoin = mode === 'join';
   const problem = value === 'lan' ? relayUrlProblem(relayUrl) : null;
-  const embedded = value === 'lan' && Boolean(nativeRelay?.running);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const loopback = value === 'lan' && isLoopbackRelay(relayUrl);
+  // On a client, localhost is this device's own relay. Make that state say so
+  // instead of presenting the phone's embedded relay as if it were the host.
+  const needsHostAddress =
+    isJoin && Boolean(nativeApp) && value === 'lan' && (!relayUrl.trim() || loopback);
+  const embedded = !isJoin && value === 'lan' && Boolean(nativeRelay?.running);
+  const [showAdvanced, setShowAdvanced] = useState(defaultOpen);
   const [relayState, setRelayState] = useState<'idle' | 'checking' | 'ok' | 'fail'>('idle');
 
   useEffect(() => {
@@ -509,8 +566,14 @@ function TransportPicker({
       setRelayState('idle');
       return;
     }
-    if (nativeRelay?.running) {
+    // The local embedded relay is only meaningful while hosting.
+    if (!isJoin && nativeRelay?.running) {
       setRelayState('ok');
+      return;
+    }
+    // Joining with an empty or loopback address would just probe this device.
+    if (needsHostAddress) {
+      setRelayState('idle');
       return;
     }
     if (problem) {
@@ -535,33 +598,50 @@ function TransportPicker({
     return () => {
       cancelled = true;
     };
-  }, [value, relayUrl, problem, nativeRelay?.running]);
+  }, [value, relayUrl, problem, nativeRelay?.running, isJoin, needsHostAddress]);
 
-  const statusClass = embedded ? 'ready' : value === 'local' ? 'idle' : relayState;
+  const statusClass = embedded
+    ? 'ready'
+    : value === 'local'
+      ? 'idle'
+      : needsHostAddress
+        ? 'fail'
+        : relayState;
   const title = embedded
     ? 'Host on this phone'
     : value === 'local'
       ? 'Same device'
-      : relayState === 'ok'
-        ? 'Wi-Fi / hotspot ready'
-        : relayState === 'checking'
-          ? 'Checking relay…'
-          : relayState === 'fail'
-            ? 'Wi-Fi / hotspot needs attention'
-            : 'Wi-Fi / hotspot';
+      : needsHostAddress
+        ? loopback
+          ? 'This device’s own relay'
+          : 'Host address needed'
+        : relayState === 'ok'
+          ? 'Wi-Fi / hotspot ready'
+          : relayState === 'checking'
+            ? 'Checking relay…'
+            : relayState === 'fail'
+              ? 'Wi-Fi / hotspot needs attention'
+              : 'Wi-Fi / hotspot';
   const detail = embedded
     ? nativeRelay?.addresses[0]
-      ? 'Ready to host'
+      ? `Ready · ${nativeRelay.addresses[0]}:${nativeRelay.port}`
       : 'Join Wi-Fi or turn on the hotspot.'
     : value === 'local'
       ? 'Host and client tabs in this browser.'
-      : relayState === 'ok'
-        ? 'Ready for bandmates'
-        : relayState === 'checking'
-          ? 'Checking connection…'
-          : relayState === 'fail'
-            ? (problem ?? 'Connection needs attention.')
-            : 'Same Wi-Fi or hotspot.';
+      : needsHostAddress
+        ? 'Enter the host phone’s address.'
+        : relayState === 'ok'
+          ? isJoin
+            ? 'Host relay reachable'
+            : 'Ready for bandmates'
+          : relayState === 'checking'
+            ? 'Checking connection…'
+            : relayState === 'fail'
+              ? (problem ??
+                (isJoin
+                  ? 'No answer from the host relay. Check the address and Wi-Fi.'
+                  : 'Connection needs attention.'))
+              : 'Same Wi-Fi or hotspot.';
 
   return (
     <div className={`transport-picker ${compact ? 'compact' : ''}`}>
@@ -581,7 +661,13 @@ function TransportPicker({
         <p className="field-help warn">{problem}</p>
       )}
 
-      {value === 'lan' && !problem && !showAdvanced && (
+      {needsHostAddress && !showAdvanced && (
+        <p className="field-help warn">
+          Enter the host phone’s Wi-Fi address — it is on the host’s Invite screen.
+        </p>
+      )}
+
+      {value === 'lan' && !problem && !needsHostAddress && !showAdvanced && (
         <p className="field-help">
           Join the same Wi-Fi network, or use the phone’s hotspot. Both work.
         </p>
@@ -602,13 +688,16 @@ function TransportPicker({
           </div>
           {value === 'lan' ? (
             <>
-              <input
-                className="relay-input"
-                value={relayUrl}
-                onChange={(event) => onRelayUrl(event.target.value)}
-                placeholder={httpsPage ? 'wss://192.168.1.20:8787' : 'ws://192.168.1.20:8787'}
-                spellCheck={false}
-              />
+              <label className="field">
+                <span>{isJoin ? 'Host address' : 'Relay address'}</span>
+                <input
+                  className="relay-input"
+                  value={relayUrl}
+                  onChange={(event) => onRelayUrl(event.target.value)}
+                  placeholder={httpsPage ? 'wss://192.168.1.20:8787' : 'ws://192.168.1.20:8787'}
+                  spellCheck={false}
+                />
+              </label>
               {httpsPage ? (
                 <p className="field-help warn">
                   This page is served over HTTPS. Browsers block plain <code>ws://</code> LAN
@@ -618,9 +707,20 @@ function TransportPicker({
                 </p>
               ) : problem ? (
                 <p className="field-help warn">{problem}</p>
+              ) : isJoin && nativeApp && loopback ? (
+                <p className="field-help warn">
+                  This is this device’s own relay. Enter the host phone’s Wi-Fi address instead —
+                  it is shown on the host’s Invite screen.
+                </p>
+              ) : isJoin ? (
+                <p className="field-help">
+                  Keep both devices on the same Wi-Fi or hotspot. The host’s Invite screen shows
+                  this address.
+                </p>
               ) : embedded ? (
                 <p className="field-help">
-                  Embedded relay on port {nativeRelay?.port}. Bandmates open the address above.
+                  Hosting uses this phone’s local relay on port {nativeRelay?.port}. Bandmates
+                  scan the QR or open the Wi-Fi address in Invite — not localhost.
                 </p>
               ) : nativeApp ? (
                 <p className="field-help">

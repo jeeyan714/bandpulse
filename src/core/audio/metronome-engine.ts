@@ -27,6 +27,8 @@ export class MetronomeEngine {
   private nextTick = 0;
   private lastKey = '';
   private isRunning = false;
+  /** Client-only calibration: positive values delay scheduled clicks. */
+  private scheduleOffsetMs = 0;
 
   constructor(options: MetronomeEngineOptions) {
     this.player = options.player;
@@ -113,11 +115,21 @@ export class MetronomeEngine {
         );
         // host time -> local performance time -> audio output time. Mapping
         // through getOutputTimestamp accounts for the device's output latency.
-        const localPerformanceTime = performance.now() + (time - now);
+        const localPerformanceTime =
+          performance.now() + (time - now) + this.scheduleOffsetMs;
         this.player.play(kind, this.player.audioTimeFor(localPerformanceTime));
       }
       this.nextTick += 1;
     }
+  }
+
+  /**
+   * Client calibration offset in milliseconds. Positive values make this
+   * device's click later, which is what you need when it sounds ahead of the
+   * host (or when its audio path has less output latency than the host's).
+   */
+  setScheduleOffset(ms: number): void {
+    this.scheduleOffsetMs = Math.max(-400, Math.min(400, Math.round(ms)));
   }
 
   /**

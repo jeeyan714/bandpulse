@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hostName: 'Bandleader',
   relayUrl: '',
   transport: 'local',
+  clientDelayMs: 0,
   volume: 0.9,
   clickSound: 'classic',
   theme: 'dark',
@@ -192,6 +193,10 @@ export function loadSettings(): AppSettings {
       hostName: typeof parsed.hostName === 'string' && parsed.hostName.trim() ? parsed.hostName : 'Bandleader',
       relayUrl: typeof parsed.relayUrl === 'string' ? parsed.relayUrl : '',
       transport: parsed.transport === 'lan' ? 'lan' : 'local',
+      clientDelayMs:
+        typeof parsed.clientDelayMs === 'number' && Number.isFinite(parsed.clientDelayMs)
+          ? Math.max(-400, Math.min(400, Math.round(parsed.clientDelayMs)))
+          : 0,
       volume:
         typeof parsed.volume === 'number' && parsed.volume >= 0 && parsed.volume <= 1
           ? parsed.volume

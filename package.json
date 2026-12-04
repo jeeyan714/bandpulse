@@ -1,7 +1,7 @@
 {
   "name": "bandpulse",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Offline-first collaborative band metronome with setlist support",
   "scripts": {

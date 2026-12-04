@@ -28,6 +28,8 @@ interface Props {
   onClickSound: (sound: ClickSound) => void;
   volume: number;
   onVolume: (volume: number) => void;
+  delayMs: number;
+  onDelayMs: (delayMs: number) => void;
 }
 
 export function ClientStage({
@@ -40,6 +42,8 @@ export function ClientStage({
   onClickSound,
   volume,
   onVolume,
+  delayMs,
+  onDelayMs,
 }: Props) {
   const [transport] = useState(() => createClientTransport(config));
   const [session] = useState(() => new ClientSession(transport, player, config.name));
@@ -55,6 +59,10 @@ export function ClientStage({
     session.start();
     return () => session.stop();
   }, [session]);
+
+  useEffect(() => {
+    session.setDelayMs(delayMs);
+  }, [session, delayMs]);
 
   const enable = async () => {
     setEnabling(true);
@@ -200,6 +208,42 @@ export function ClientStage({
                     RTT {state.metrics.rttMs.toFixed(1)} ms
                     {state.metrics.samples > 0 ? ` · ${state.metrics.samples} samples` : ''}
                   </span>
+                </div>
+
+                <div className="client-delay">
+                  <div className="client-delay-head">
+                    <strong>Sync offset</strong>
+                    <span>{delayMs > 0 ? '+' : ''}{delayMs} ms</span>
+                  </div>
+                  <div className="client-delay-controls">
+                    <button
+                      className="secondary-button"
+                      onClick={() => onDelayMs(delayMs - 10)}
+                      aria-label="Delay clicks 10 milliseconds less"
+                    >
+                      −10
+                    </button>
+                    <input
+                      type="range"
+                      min={-200}
+                      max={300}
+                      step={1}
+                      value={delayMs}
+                      onChange={(event) => onDelayMs(Number(event.target.value))}
+                      aria-label="Client sync offset in milliseconds"
+                    />
+                    <button
+                      className="secondary-button"
+                      onClick={() => onDelayMs(delayMs + 10)}
+                      aria-label="Delay clicks 10 milliseconds more"
+                    >
+                      +10
+                    </button>
+                  </div>
+                  <p>
+                    Adjust until this device’s click lands with the host. Negative plays
+                    earlier, positive later. Saved on this device.
+                  </p>
                 </div>
               </>
             )}
