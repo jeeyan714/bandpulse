@@ -525,15 +525,17 @@ export function HostStage({
           </div>
 
           <div className="transport-bar">
-            <button
-              className="transport-button"
-              onClick={goPrev}
-              aria-label="Previous song"
-              disabled={snapshot.mode !== 'setlist'}
-            >
-              <PrevIcon size={22} />
-              <span>Prev</span>
-            </button>
+            <div className="transport-group">
+              <button
+                className="transport-button"
+                onClick={goPrev}
+                aria-label="Previous song"
+                disabled={snapshot.mode !== 'setlist'}
+              >
+                <PrevIcon size={22} />
+                <span>Prev</span>
+              </button>
+            </div>
             <button
               className={`transport-primary ${isPlaying ? 'playing' : ''}`}
               onClick={() => void toggleTransport()}
@@ -541,26 +543,28 @@ export function HostStage({
               {isPlaying ? <StopIcon size={26} /> : <PlayIcon size={26} />}
               <span>{isPlaying ? 'Stop' : 'Start click'}</span>
             </button>
-            <button
-              className="transport-button"
-              onClick={goNext}
-              aria-label="Next song"
-              disabled={snapshot.mode !== 'setlist'}
-            >
-              <NextIcon size={22} />
-              <span>Next</span>
-            </button>
-            <button className="transport-button tap" onClick={tapTempo} aria-label="Tap tempo">
-              <TapIcon size={22} />
-              <span>Tap</span>
-              <i key={tapPulse} className="tap-flash" aria-hidden="true" />
-            </button>
-            {song.lengthBars !== null && (
-              <button className="transport-button extend" onClick={() => engine.extendBars(4)}>
-                <span className="extend-value">+4</span>
-                <span>bars</span>
+            <div className="transport-group">
+              <button
+                className="transport-button"
+                onClick={goNext}
+                aria-label="Next song"
+                disabled={snapshot.mode !== 'setlist'}
+              >
+                <NextIcon size={22} />
+                <span>Next</span>
               </button>
-            )}
+              <button className="transport-button tap" onClick={tapTempo} aria-label="Tap tempo">
+                <TapIcon size={22} />
+                <span>Tap</span>
+                <i key={tapPulse} className="tap-flash" aria-hidden="true" />
+              </button>
+              {song.lengthBars !== null && (
+                <button className="transport-button extend" onClick={() => engine.extendBars(4)}>
+                  <span className="extend-value">+4</span>
+                  <span>bars</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <p className="keyboard-hint">

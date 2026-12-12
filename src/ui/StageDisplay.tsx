@@ -34,8 +34,10 @@ export function BpmReadout({
   return (
     <div className={`bpm-readout ${compact ? 'compact' : ''}`} aria-label={`${formatBpm(bpm)} beats per minute`}>
       <div className="bpm-value">
-        {formatBpm(bpm)}
-        <span className="bpm-unit">BPM</span>
+        <span className="bpm-number">
+          {formatBpm(bpm)}
+          <span className="bpm-unit">BPM</span>
+        </span>
       </div>
       <div className="bpm-track" aria-hidden="true">
         <span

@@ -1,0 +1,446 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import {
+  buildSongFromSearchResult,
+  createSongFromQuery,
+  isSameSong,
+  lookupBpm,
+  normaliseMatchValue,
+  searchSongs,
+  SongSearchError,
+  type SongSearchErrorReason,
+  type SongSearchResult,
+} from '../core/song-search';
+import type { Song } from '../core/types';
+import { CheckIcon, CloseIcon, MusicIcon, PlusIcon, SearchIcon } from './icons';
+
+interface Props {
+  songs: Song[];
+  previous?: Song;
+  onAdd: (song: Song) => void;
+  onClose: () => void;
+}
+
+const ERROR_TEXT: Record<SongSearchErrorReason, string> = {
+  offline:
+    'Song search needs an internet connection. Add the typed title as a new song, or try again when you are online.',
+  busy: 'The song catalog is busy right now. Try again in a moment.',
+  unavailable: 'Could not reach the song catalog. Check your connection and try again.',
+};
+
+function formatDuration(seconds?: number): string {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return '';
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
+  const [query, setQuery] = useState('');
+  const [searchedQuery, setSearchedQuery] = useState('');
+  const [results, setResults] = useState<SongSearchResult[]>([]);
+  const [bpms, setBpms] = useState<Record<string, number | null>>({});
+  const [status, setStatus] = useState<'idle' | 'searching' | 'done' | 'error'>('idle');
+  const [errorReason, setErrorReason] = useState<SongSearchErrorReason | null>(null);
+  const [notice, setNotice] = useState('');
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [online, setOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+  );
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const addRequestRef = useRef<AbortController | null>(null);
+  const pendingRef = useRef<string | null>(null);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      requestRef.current?.abort();
+      addRequestRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const update = () =>
+      setOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  const loadBpms = (found: SongSearchResult[], signal: AbortSignal) => {
+    for (const result of found) {
+      void lookupBpm(result.id, signal)
+        .then((bpm) => {
+          if (!aliveRef.current || signal.aborted) return;
+          setBpms((current) => ({ ...current, [result.id]: bpm }));
+        })
+        .catch(() => {
+          if (!aliveRef.current || signal.aborted) return;
+          setBpms((current) => ({ ...current, [result.id]: null }));
+        });
+    }
+  };
+
+  const runSearch = async () => {
+    const cleaned = query.trim().replace(/\s+/g, ' ');
+    if (cleaned.length < 2) return;
+
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+
+    setStatus('searching');
+    setErrorReason(null);
+    setNotice('');
+    setPendingId(null);
+    setSearchedQuery(cleaned);
+    setResults([]);
+    setBpms({});
+
+    try {
+      const found = await searchSongs(cleaned, controller.signal);
+      if (!aliveRef.current || controller.signal.aborted) return;
+      setResults(found);
+      setStatus('done');
+      loadBpms(found, controller.signal);
+    } catch (error) {
+      if (!aliveRef.current || controller.signal.aborted) return;
+      if (error instanceof SongSearchError) setErrorReason(error.reason);
+      else setErrorReason('unavailable');
+      setStatus('error');
+    }
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void runSearch();
+  };
+
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    setNotice('');
+    if (value.trim().replace(/\s+/g, ' ') !== searchedQuery) {
+      requestRef.current?.abort();
+      setResults([]);
+      setBpms({});
+      setStatus('idle');
+      setErrorReason(null);
+    }
+  };
+
+  const addResult = async (result: SongSearchResult) => {
+    if (pendingRef.current || pendingId) return;
+    pendingRef.current = result.id;
+    setPendingId(result.id);
+    setNotice('');
+
+    let bpm = bpms[result.id];
+    if (bpm === undefined) {
+      addRequestRef.current?.abort();
+      const controller = new AbortController();
+      addRequestRef.current = controller;
+      try {
+        bpm = await lookupBpm(result.id, controller.signal);
+      } catch {
+        if (controller.signal.aborted) {
+          pendingRef.current = null;
+          if (aliveRef.current) setPendingId(null);
+          return;
+        }
+        bpm = null;
+      }
+    }
+    if (!aliveRef.current) {
+      pendingRef.current = null;
+      return;
+    }
+
+    onAdd(buildSongFromSearchResult(result, previous, bpm ?? undefined));
+    pendingRef.current = null;
+    setPendingId(null);
+    if (bpm) {
+      setNotice(`Added “${result.title}”.`);
+    } else {
+      setNotice(
+        previous
+          ? `Added “${result.title}” — no catalog tempo, so it copied the last song’s BPM.`
+          : `Added “${result.title}” — no catalog tempo, so it starts at 120 BPM.`,
+      );
+    }
+  };
+
+  const addNewSong = () => {
+    const cleaned = query.trim().replace(/\s+/g, ' ');
+    if (cleaned.length < 2 || pendingRef.current) return;
+
+    onAdd(createSongFromQuery(cleaned, previous));
+    setNotice(`Added “${cleaned}”. Set the tempo on its card.`);
+    setQuery('');
+    setSearchedQuery('');
+    setResults([]);
+    setBpms({});
+    setStatus('idle');
+    setErrorReason(null);
+    inputRef.current?.focus();
+  };
+
+  const cleanedQuery = query.trim().replace(/\s+/g, ' ');
+  const normalisedQuery = normaliseMatchValue(cleanedQuery);
+  const closeMatch =
+    normalisedQuery.length > 0 &&
+    results.some((result) => normaliseMatchValue(result.title).includes(normalisedQuery));
+  const canAddNew =
+    cleanedQuery.length >= 2 &&
+    status !== 'searching' &&
+    (!online || status === 'error' || (status === 'done' && !closeMatch));
+  const busy = pendingId !== null;
+
+  const trapFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focusable = Array.from(
+      panel.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]'),
+    ).filter((element) => element.offsetParent !== null);
+    if (focusable.length === 0) return;
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!panel.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  return (
+    <div
+      className="song-search-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="song-search-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="song-search-panel" ref={panelRef} onKeyDown={trapFocus}>
+        <header className="song-search-head">
+          <div>
+            <h2 id="song-search-title">Find a song</h2>
+            <p>Search by title or artist, then add it to this set.</p>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close song search"
+          >
+            <CloseIcon size={18} />
+          </button>
+        </header>
+
+        <form className="song-search-form" onSubmit={submit}>
+          <div className="song-search-input">
+            <SearchIcon size={18} />
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              onChange={(event) => updateQuery(event.target.value)}
+              placeholder="Song or artist"
+              aria-label="Song or artist"
+              autoFocus
+              autoComplete="off"
+              maxLength={80}
+              spellCheck={false}
+            />
+          </div>
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={cleanedQuery.length < 2 || status === 'searching'}
+          >
+            {status === 'searching' ? 'Searching…' : 'Search'}
+          </button>
+        </form>
+
+        {!online && status !== 'error' && (
+          <p className="song-search-offline" role="status">
+            {ERROR_TEXT.offline}
+          </p>
+        )}
+
+        {notice && (
+          <p className="song-search-notice" role="status">
+            {notice}
+          </p>
+        )}
+
+        <div className="song-search-body" aria-busy={status === 'searching'}>
+          {status === 'idle' && !cleanedQuery && (
+            <div className="song-search-empty">
+              <MusicIcon size={26} />
+              <p>
+                {online
+                  ? 'Search the catalog for a song, or add the typed title as a new one.'
+                  : 'Type a title and add it as a new song, or reconnect to search the catalog.'}
+              </p>
+            </div>
+          )}
+
+          {status === 'idle' && cleanedQuery.length === 1 && (
+            <p className="song-search-hint">Type at least 2 characters to search.</p>
+          )}
+
+          {status === 'idle' && cleanedQuery.length >= 2 && online && (
+            <p className="song-search-hint">Press Search to look up “{cleanedQuery}”.</p>
+          )}
+
+          {status === 'searching' && (
+            <div className="song-search-empty" role="status">
+              <span className="song-search-spinner" aria-hidden />
+              <p>Searching Deezer…</p>
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="song-search-empty error" role="alert">
+              <p>{errorReason ? ERROR_TEXT[errorReason] : ERROR_TEXT.unavailable}</p>
+              {errorReason !== 'offline' && (
+                <button type="button" className="secondary-button" onClick={() => void runSearch()}>
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+
+          {status === 'done' && results.length === 0 && (
+            <div className="song-search-empty">
+              <p>No matches for “{searchedQuery}”.</p>
+            </div>
+          )}
+
+          {results.length > 0 && (
+            <ul className="song-search-results" aria-label="Song results">
+              {results.map((result) => {
+                const already = songs.some((song) => isSameSong(song, result));
+                const bpm = bpms[result.id];
+                const duration = formatDuration(result.durationSec);
+                const meta = [result.artist, result.album].filter(Boolean).join(' · ');
+                return (
+                  <li className="song-search-result" key={result.id}>
+                    <div className="song-search-result-copy">
+                      <strong>{result.title}</strong>
+                      <span className="song-search-result-meta">
+                        {meta}
+                        {duration ? `${meta ? ' · ' : ''}${duration}` : ''}
+                      </span>
+                    </div>
+                    <div className="song-search-result-side">
+                      <span
+                        className={`song-search-bpm ${
+                          bpm === null ? 'missing' : bpm === undefined ? 'loading' : ''
+                        }`.trim()}
+                        title={
+                          bpm
+                            ? 'Tempo from the song catalog'
+                            : bpm === null
+                              ? 'Tempo not available'
+                              : 'Loading tempo'
+                        }
+                      >
+                        {bpm === undefined ? 'BPM …' : bpm === null ? 'BPM —' : `BPM ${bpm}`}
+                      </span>
+                      {already ? (
+                        <div className="song-search-in-set">
+                          <span className="song-search-badge">
+                            <CheckIcon size={13} />
+                            In set
+                          </span>
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => void addResult(result)}
+                            disabled={busy}
+                            aria-label={`Add ${result.title} again`}
+                          >
+                            Add again
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="secondary-button song-search-add"
+                          onClick={() => void addResult(result)}
+                          disabled={busy}
+                          aria-label={`Add ${result.title}`}
+                        >
+                          {pendingId === result.id ? (
+                            'Adding…'
+                          ) : (
+                            <>
+                              <PlusIcon size={15} />
+                              Add
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {canAddNew && (
+            <button type="button" className="song-search-new" onClick={addNewSong}>
+              <PlusIcon size={16} />
+              <span>Add “{cleanedQuery}” as a new song</span>
+            </button>
+          )}
+        </div>
+
+        <footer className="song-search-foot">
+          <a href="https://www.deezer.com" target="_blank" rel="noreferrer">
+            Search powered by Deezer
+          </a>
+          <button type="button" className="secondary-button" onClick={onClose}>
+            Done
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

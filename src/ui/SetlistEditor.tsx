@@ -9,6 +9,7 @@ import {
 import type { Setlist, Song, Subdivision } from '../core/types';
 import { Dropdown } from './Dropdown';
 import { NumberField } from './NumberField';
+import { SongSearchDialog } from './SongSearchDialog';
 import {
   ArrowLeftIcon,
   ChevronIcon,
@@ -17,6 +18,7 @@ import {
   MusicIcon,
   PlayIcon,
   PlusIcon,
+  SearchIcon,
   TrashIcon,
   UploadIcon,
 } from './icons';
@@ -31,7 +33,9 @@ interface Props {
 export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   const [selectedId, setSelectedId] = useState(setlists[0]?.id ?? '');
   const [importError, setImportError] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const importRef = useRef<HTMLInputElement | null>(null);
+  const searchButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!setlists.some((setlist) => setlist.id === selectedId)) {
@@ -40,6 +44,10 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   }, [selectedId, setlists]);
 
   const selected = setlists.find((setlist) => setlist.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!selected) setSearchOpen(false);
+  }, [selected]);
 
   const updateSetlist = (id: string, patch: Partial<Setlist>) => {
     onChange(setlists.map((setlist) => (setlist.id === id ? { ...setlist, ...patch } : setlist)));
@@ -326,10 +334,20 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                 <h2>Songs</h2>
                 <p>{selected.songs.length} in order. Drag-free reordering with the arrows.</p>
               </div>
-              <button className="secondary-button" onClick={() => addSong(selected.id)}>
-                <PlusIcon size={18} />
-                Add song
-              </button>
+              <div className="song-list-actions">
+                <button
+                  ref={searchButtonRef}
+                  className="secondary-button"
+                  onClick={() => setSearchOpen(true)}
+                >
+                  <SearchIcon size={18} />
+                  Search songs
+                </button>
+                <button className="secondary-button" onClick={() => addSong(selected.id)}>
+                  <PlusIcon size={18} />
+                  Add song
+                </button>
+              </div>
             </div>
 
             <ol className="song-editor-list">
@@ -497,11 +515,17 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
               {selected.songs.length === 0 && (
                 <li className="empty-songs">
                   <MusicIcon size={28} />
-                  <p>No songs yet. Add the first one to build the set.</p>
-                  <button className="secondary-button" onClick={() => addSong(selected.id)}>
-                    <PlusIcon size={18} />
-                    Add first song
-                  </button>
+                  <p>No songs yet. Search the catalog or add the first one yourself.</p>
+                  <div className="empty-songs-actions">
+                    <button className="primary-button" onClick={() => setSearchOpen(true)}>
+                      <SearchIcon size={18} />
+                      Search songs
+                    </button>
+                    <button className="secondary-button" onClick={() => addSong(selected.id)}>
+                      <PlusIcon size={18} />
+                      Add song
+                    </button>
+                  </div>
                 </li>
               )}
             </ol>
@@ -518,6 +542,18 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
           </main>
         )}
       </div>
+
+      {searchOpen && selected && (
+        <SongSearchDialog
+          songs={selected.songs}
+          previous={selected.songs[selected.songs.length - 1]}
+          onAdd={(song) => updateSetlist(selected.id, { songs: [...selected.songs, song] })}
+          onClose={() => {
+            setSearchOpen(false);
+            window.setTimeout(() => searchButtonRef.current?.focus(), 0);
+          }}
+        />
+      )}
     </div>
   );
 }

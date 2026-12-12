@@ -120,7 +120,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.0.5-release.apk`.
+is `BandPulse-1.1.0-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -302,6 +302,10 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   next now” during a rest, hold-for-cue override.
 - Setlist library persisted in `localStorage`; import/export a setlist as JSON for
   sharing (works with no network).
+- Optional online song search in the editor: look up a title or artist through Deezer,
+  preview the detected BPM and add it to the set. It only runs when the device is online;
+  offline editing, import/export and LAN sync are unchanged, and the dialog can always
+  fall back to adding the typed title manually.
 
 ### Live stage UI
 
@@ -469,7 +473,7 @@ npm run host          # build if needed, serve + relay, print LAN QR codes
   reloads from the service worker, hosts a room and checks that a second offline tab can
   join and follow a live BPM edit.
 
-Last verified in this repo: typecheck clean, 57/57 tests, production build OK, relay
+Last verified in this repo: typecheck clean, 66/66 tests, production build OK, relay
 smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
@@ -481,8 +485,10 @@ LAN address, `npm run test:native` served `dist/`, passed the full host/client h
 and answered the new UDP discovery request on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.0.5 version footer rendered, the quiet instrument redesign rendered with graphite
-surfaces and system fonts, the host persisted its room code across a reload, the
+the v1.1.0 version footer rendered, the setlist editor's online song search returned
+catalog results with BPM, marked songs already in the set, and fell back to manual add
+when offline, the quiet instrument redesign rendered with graphite surfaces and system
+fonts, the host persisted its room code across a reload, the
 client stage showed the typed/slider Sync offset and
 Auto calibrate controls, the synthetic click-calibration tests recovered late/early/aligned
 offsets and ignored subdivision pips,
@@ -491,7 +497,7 @@ from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 7, R8-minified) built successfully against
+and a signed release APK (versionCode 8, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
