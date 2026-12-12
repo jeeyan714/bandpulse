@@ -120,7 +120,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.0.4-release.apk`.
+is `BandPulse-1.0.5-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -231,10 +231,12 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   insets supplied by the Android shell (or `env(safe-area-inset-*)` on iOS/PWA).
 - **Native-feeling controls.** All pickers are anchored dropdown menus (not the OS
   `<select>` popup), and dark/light is chosen from Settings instead of a sun/moon button.
-- **Accent palettes + flat surfaces.** Six accents — Lime, Amber, Sky, Violet, Rose and
-  Cyan — each with a matched light/dark text colour. The visual system is flat: solid
-  panels, 1px borders, no gradients, neon glows or heavy drop shadows; the accent is
-  reserved for actions and active state.
+- **Quiet instrument UI.** Neutral graphite surfaces, hairline grouping, sentence case,
+  tabular tempo numbers and the system UI font. Lime is a signal colour — live state,
+  active beat, focus — not a fill for primary actions, which are white in dark theme and
+  black in light. Six accents (Lime, Amber, Sky, Violet, Rose, Cyan) each have a matched
+  light/dark text colour; solid panels and 1px borders replace gradients, glows and heavy
+  shadows. The approved reference and before/after captures live in `docs/proposal/`.
 - **Persistent host mini-player.** Leaving the host stage no longer stops the click.
   The host session stays mounted behind a Spotify-style dock at the bottom with the
   current song, BPM, room and a stop control. Going Home, Setlists or Settings keeps the
@@ -479,7 +481,8 @@ LAN address, `npm run test:native` served `dist/`, passed the full host/client h
 and answered the new UDP discovery request on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.0.4 version footer rendered, the host persisted its room code across a reload, the
+the v1.0.5 version footer rendered, the quiet instrument redesign rendered with graphite
+surfaces and system fonts, the host persisted its room code across a reload, the
 client stage showed the typed/slider Sync offset and
 Auto calibrate controls, the synthetic click-calibration tests recovered late/early/aligned
 offsets and ignored subdivision pips,
@@ -488,7 +491,7 @@ from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 6, R8-minified) built successfully against
+and a signed release APK (versionCode 7, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
