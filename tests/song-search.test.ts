@@ -5,8 +5,11 @@ import {
   isSameSong,
   mapDeezerSearch,
   mapDeezerTrack,
+  mapGetSongBpmSearch,
+  mapGetSongBpmTrack,
   normaliseMatchValue,
   parseBpm,
+  parseTimeSignature,
   songKey,
   type SongSearchResult,
 } from '../src/core/song-search';
@@ -18,6 +21,7 @@ const uptownFunk: SongSearchResult = {
   artist: 'Mark Ronson',
   album: 'Uptown Special',
   durationSec: 270,
+  source: 'deezer',
 };
 
 describe('online song search mapping', () => {
@@ -36,6 +40,7 @@ describe('online song search mapping', () => {
       artist: 'Mark Ronson',
       album: 'Uptown Special',
       durationSec: 270,
+      source: 'deezer',
     });
   });
 
@@ -52,6 +57,60 @@ describe('online song search mapping', () => {
         ],
       }),
     ).toHaveLength(2);
+  });
+
+  it('maps SongBPM tempo and time signature', () => {
+    expect(
+      mapGetSongBpmTrack({
+        id: 'o2r0L',
+        title: ' Master of Puppets ',
+        tempo: '220',
+        time_sig: '4/4',
+        artist: { name: 'Metallica' },
+        album: { title: 'Master of Puppets' },
+      }),
+    ).toEqual({
+      id: 'o2r0L',
+      title: 'Master of Puppets',
+      artist: 'Metallica',
+      album: 'Master of Puppets',
+      bpm: 220,
+      timeSignature: { numerator: 4, denominator: 4 },
+      source: 'songbpm',
+    });
+
+    expect(
+      mapGetSongBpmSearch({
+        search: [
+          {
+            id: 'abc',
+            title: 'Slow Burn',
+            tempo: 72.4,
+            time_sig: '6/8',
+            artist: [{ name: 'Original' }],
+            album: [{ title: 'Set' }],
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        id: 'abc',
+        title: 'Slow Burn',
+        artist: 'Original',
+        album: 'Set',
+        bpm: 72,
+        timeSignature: { numerator: 6, denominator: 8 },
+        source: 'songbpm',
+      },
+    ]);
+  });
+
+  it('parses SongBPM time signatures safely', () => {
+    expect(parseTimeSignature('7/8')).toEqual({ numerator: 7, denominator: 8 });
+    expect(parseTimeSignature('3/4')).toEqual({ numerator: 3, denominator: 4 });
+    expect(parseTimeSignature(5)).toEqual({ numerator: 5, denominator: 4 });
+    expect(parseTimeSignature('nonsense')).toBeUndefined();
+    expect(parseTimeSignature('99/4')).toBeUndefined();
   });
 
   it('normalises text for duplicate matching', () => {
@@ -89,6 +148,25 @@ describe('building songs from search results', () => {
     expect(song.subdivision).toBe(3);
     expect(song.countInBars).toBe(2);
     expect(song.lengthBars).toBeNull();
+  });
+
+  it('uses SongBPM tempo and meter directly', () => {
+    const previous = createSong({
+      bpm: 96,
+      timeSignature: { numerator: 6, denominator: 8 },
+    });
+    const song = buildSongFromSearchResult(
+      {
+        ...uptownFunk,
+        bpm: 115,
+        timeSignature: { numerator: 3, denominator: 4 },
+        source: 'songbpm',
+      },
+      previous,
+    );
+
+    expect(song.bpm).toBe(115);
+    expect(song.timeSignature).toEqual({ numerator: 3, denominator: 4 });
   });
 
   it('falls back to the previous tempo when the catalog has none', () => {

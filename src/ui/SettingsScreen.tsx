@@ -5,6 +5,7 @@ import {
   ArrowLeftIcon,
   MoonIcon,
   PaletteIcon,
+  SearchIcon,
   SoundIcon,
   SunIcon,
   UsersIcon,
@@ -109,6 +110,51 @@ export function SettingsScreen({
               placeholder="Bandleader"
             />
           </label>
+        </section>
+
+        <section className="settings-card">
+          <div className="settings-card-head">
+            <SearchIcon size={20} />
+            <h2>Song search</h2>
+          </div>
+
+          <label className="settings-field">
+            <span>SongBPM API key</span>
+            <input
+              type="text"
+              className="songbpm-key-input"
+              value={settings.songbpmKey}
+              onChange={(event) => update({ songbpmKey: event.target.value })}
+              placeholder="Paste your free GetSongBPM key"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+
+          <div className="settings-info">
+            <div>
+              <span>
+                {settings.songbpmKey.trim()
+                  ? 'SongBPM is the primary tempo source. Deezer is still used when it has no match.'
+                  : 'No key set — song search uses Deezer only.'}{' '}
+                Get a free key at{' '}
+                <a href="https://getsongbpm.com/api" target="_blank" rel="noreferrer">
+                  getsongbpm.com/api
+                </a>
+                . The key stays on this device. Tempo data is powered by{' '}
+                <a href="https://getsongbpm.com" target="_blank" rel="noreferrer">
+                  GetSongBPM
+                </a>
+                .
+              </span>
+            </div>
+          </div>
+
+          {settings.songbpmKey.trim() && (
+            <button className="text-button" onClick={() => update({ songbpmKey: '' })}>
+              Clear SongBPM key
+            </button>
+          )}
         </section>
 
         <section className="settings-card">

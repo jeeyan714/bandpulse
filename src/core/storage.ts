@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   roomCode: '',
   transport: 'local',
   clientDelayMs: 0,
+  songbpmKey: '',
   volume: 0.9,
   clickSound: 'classic',
   theme: 'dark',
@@ -202,6 +203,7 @@ export function loadSettings(): AppSettings {
         typeof parsed.clientDelayMs === 'number' && Number.isFinite(parsed.clientDelayMs)
           ? Math.max(-400, Math.min(400, Math.round(parsed.clientDelayMs)))
           : 0,
+      songbpmKey: typeof parsed.songbpmKey === 'string' ? parsed.songbpmKey.trim() : '',
       volume:
         typeof parsed.volume === 'number' && parsed.volume >= 0 && parsed.volume <= 1
           ? parsed.volume

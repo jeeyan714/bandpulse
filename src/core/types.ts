@@ -118,6 +118,8 @@ export interface AppSettings {
    * for the difference between this device's audio output and the host's.
    */
   clientDelayMs: number;
+  /** Optional free GetSongBPM key; empty falls back to Deezer search. */
+  songbpmKey: string;
   volume: number;
   clickSound: ClickSound;
   theme: ThemeMode;

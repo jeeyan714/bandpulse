@@ -15,22 +15,36 @@ import {
   SongSearchError,
   type SongSearchErrorReason,
   type SongSearchResult,
+  type SongSearchWarning,
 } from '../core/song-search';
+import { rememberSong, rememberSongFromSong, searchLocalSongs } from '../core/song-library';
 import type { Song } from '../core/types';
 import { CheckIcon, CloseIcon, MusicIcon, PlusIcon, SearchIcon } from './icons';
 
 interface Props {
   songs: Song[];
   previous?: Song;
+  songbpmKey: string;
   onAdd: (song: Song) => void;
   onClose: () => void;
 }
+
+type SearchSource = 'local' | 'songbpm' | 'deezer';
 
 const ERROR_TEXT: Record<SongSearchErrorReason, string> = {
   offline:
     'Song search needs an internet connection. Add the typed title as a new song, or try again when you are online.',
   busy: 'The song catalog is busy right now. Try again in a moment.',
   unavailable: 'Could not reach the song catalog. Check your connection and try again.',
+  'invalid-key':
+    'The SongBPM API key was rejected. Add a valid key in Settings, or clear it to use Deezer.',
+};
+
+const WARNING_TEXT: Record<SongSearchWarning, string> = {
+  'songbpm-invalid':
+    'Your SongBPM key was rejected, so these results came from Deezer. Update the key in Settings.',
+  'songbpm-unavailable': 'SongBPM was unavailable, so these results came from Deezer.',
+  'songbpm-empty': 'SongBPM found no match, so these results came from Deezer.',
 };
 
 function formatDuration(seconds?: number): string {
@@ -39,11 +53,14 @@ function formatDuration(seconds?: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
+export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [searchedQuery, setSearchedQuery] = useState('');
   const [results, setResults] = useState<SongSearchResult[]>([]);
   const [bpms, setBpms] = useState<Record<string, number | null>>({});
+  const [bpmFailed, setBpmFailed] = useState<Record<string, boolean>>({});
+  const [source, setSource] = useState<SearchSource | null>(null);
+  const [warning, setWarning] = useState<SongSearchWarning | null>(null);
   const [status, setStatus] = useState<'idle' | 'searching' | 'done' | 'error'>('idle');
   const [errorReason, setErrorReason] = useState<SongSearchErrorReason | null>(null);
   const [notice, setNotice] = useState('');
@@ -55,8 +72,10 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const addRequestRef = useRef<AbortController | null>(null);
+  const retryRequestRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<string | null>(null);
   const aliveRef = useRef(true);
+  const bpmIndexRef = useRef(0);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -64,6 +83,7 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
       aliveRef.current = false;
       requestRef.current?.abort();
       addRequestRef.current?.abort();
+      retryRequestRef.current?.abort();
     };
   }, []);
 
@@ -94,23 +114,62 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
     };
   }, []);
 
-  const loadBpms = (found: SongSearchResult[], signal: AbortSignal) => {
+  const seedBpms = (found: SongSearchResult[]) => {
+    const next: Record<string, number | null> = {};
     for (const result of found) {
-      void lookupBpm(result.id, signal)
-        .then((bpm) => {
-          if (!aliveRef.current || signal.aborted) return;
-          setBpms((current) => ({ ...current, [result.id]: bpm }));
-        })
-        .catch(() => {
-          if (!aliveRef.current || signal.aborted) return;
-          setBpms((current) => ({ ...current, [result.id]: null }));
-        });
+      if (result.bpm !== undefined) next[result.id] = result.bpm;
     }
+    setBpms(next);
+    setBpmFailed({});
   };
 
-  const runSearch = async () => {
+  const loadBpms = (found: SongSearchResult[], signal: AbortSignal) => {
+    const queue = found.filter(
+      (result) => result.source === 'deezer' && result.bpm === undefined,
+    );
+    if (queue.length === 0) return;
+
+    bpmIndexRef.current = 0;
+    const worker = async () => {
+      while (bpmIndexRef.current < queue.length) {
+        const result = queue[bpmIndexRef.current];
+        bpmIndexRef.current += 1;
+        try {
+          const lookup = await lookupBpm(result.id, signal);
+          if (!aliveRef.current || signal.aborted) return;
+          setBpms((current) => ({ ...current, [result.id]: lookup.bpm }));
+          if (lookup.failed) {
+            setBpmFailed((current) => ({ ...current, [result.id]: true }));
+          }
+        } catch {
+          if (!aliveRef.current || signal.aborted) return;
+          setBpms((current) => ({ ...current, [result.id]: null }));
+          setBpmFailed((current) => ({ ...current, [result.id]: true }));
+        }
+      }
+    };
+    void Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
+  };
+
+  const runSearch = async (forceOnline = false) => {
     const cleaned = query.trim().replace(/\s+/g, ' ');
     if (cleaned.length < 2) return;
+
+    if (!forceOnline) {
+      const local = searchLocalSongs(cleaned);
+      if (local.length > 0) {
+        requestRef.current?.abort();
+        setSearchedQuery(cleaned);
+        setResults(local);
+        setSource('local');
+        setWarning(null);
+        setStatus('done');
+        setErrorReason(null);
+        setNotice('');
+        seedBpms(local);
+        return;
+      }
+    }
 
     requestRef.current?.abort();
     const controller = new AbortController();
@@ -118,18 +177,23 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
 
     setStatus('searching');
     setErrorReason(null);
+    setWarning(null);
     setNotice('');
-    setPendingId(null);
     setSearchedQuery(cleaned);
-    setResults([]);
-    setBpms({});
 
     try {
-      const found = await searchSongs(cleaned, controller.signal);
+      const key = songbpmKey.trim();
+      const outcome = await searchSongs(cleaned, {
+        signal: controller.signal,
+        songbpmKey: key || undefined,
+      });
       if (!aliveRef.current || controller.signal.aborted) return;
-      setResults(found);
+      setResults(outcome.results);
+      setSource(outcome.source);
+      setWarning(outcome.warning ?? null);
       setStatus('done');
-      loadBpms(found, controller.signal);
+      seedBpms(outcome.results);
+      loadBpms(outcome.results, controller.signal);
     } catch (error) {
       if (!aliveRef.current || controller.signal.aborted) return;
       if (error instanceof SongSearchError) setErrorReason(error.reason);
@@ -150,8 +214,35 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
       requestRef.current?.abort();
       setResults([]);
       setBpms({});
+      setBpmFailed({});
+      setSource(null);
+      setWarning(null);
       setStatus('idle');
       setErrorReason(null);
+    }
+  };
+
+  const retryBpm = async (result: SongSearchResult) => {
+    retryRequestRef.current?.abort();
+    const controller = new AbortController();
+    retryRequestRef.current = controller;
+    setBpmFailed((current) => ({ ...current, [result.id]: false }));
+    setBpms((current) => {
+      const next = { ...current };
+      delete next[result.id];
+      return next;
+    });
+    try {
+      const lookup = await lookupBpm(result.id, controller.signal);
+      if (!aliveRef.current || controller.signal.aborted) return;
+      setBpms((current) => ({ ...current, [result.id]: lookup.bpm }));
+      if (lookup.failed) {
+        setBpmFailed((current) => ({ ...current, [result.id]: true }));
+      }
+    } catch {
+      if (!aliveRef.current || controller.signal.aborted) return;
+      setBpms((current) => ({ ...current, [result.id]: null }));
+      setBpmFailed((current) => ({ ...current, [result.id]: true }));
     }
   };
 
@@ -161,13 +252,14 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
     setPendingId(result.id);
     setNotice('');
 
-    let bpm = bpms[result.id];
-    if (bpm === undefined) {
+    let bpm = result.bpm !== undefined ? result.bpm : bpms[result.id];
+    if (bpm === undefined && result.source === 'deezer') {
       addRequestRef.current?.abort();
       const controller = new AbortController();
       addRequestRef.current = controller;
       try {
-        bpm = await lookupBpm(result.id, controller.signal);
+        const lookup = await lookupBpm(result.id, controller.signal);
+        bpm = lookup.bpm;
       } catch {
         if (controller.signal.aborted) {
           pendingRef.current = null;
@@ -182,10 +274,17 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
       return;
     }
 
-    onAdd(buildSongFromSearchResult(result, previous, bpm ?? undefined));
+    const song = buildSongFromSearchResult(result, previous, bpm ?? undefined);
+    rememberSong({
+      ...result,
+      bpm: song.bpm,
+      timeSignature: song.timeSignature,
+    });
+    onAdd(song);
     pendingRef.current = null;
     setPendingId(null);
-    if (bpm) {
+
+    if (song.bpm) {
       setNotice(`Added “${result.title}”.`);
     } else {
       setNotice(
@@ -200,12 +299,17 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
     const cleaned = query.trim().replace(/\s+/g, ' ');
     if (cleaned.length < 2 || pendingRef.current) return;
 
-    onAdd(createSongFromQuery(cleaned, previous));
+    const song = createSongFromQuery(cleaned, previous);
+    rememberSongFromSong(song);
+    onAdd(song);
     setNotice(`Added “${cleaned}”. Set the tempo on its card.`);
     setQuery('');
     setSearchedQuery('');
     setResults([]);
     setBpms({});
+    setBpmFailed({});
+    setSource(null);
+    setWarning(null);
     setStatus('idle');
     setErrorReason(null);
     inputRef.current?.focus();
@@ -259,7 +363,7 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
         <header className="song-search-head">
           <div>
             <h2 id="song-search-title">Find a song</h2>
-            <p>Search by title or artist, then add it to this set.</p>
+            <p>Search your saved songs first, then SongBPM and Deezer.</p>
           </div>
           <button
             type="button"
@@ -308,13 +412,15 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
           </p>
         )}
 
+        {warning && <p className="song-search-warning">{WARNING_TEXT[warning]}</p>}
+
         <div className="song-search-body" aria-busy={status === 'searching'}>
           {status === 'idle' && !cleanedQuery && (
             <div className="song-search-empty">
               <MusicIcon size={26} />
               <p>
                 {online
-                  ? 'Search the catalog for a song, or add the typed title as a new one.'
+                  ? 'Saved songs are searched instantly. New songs come from SongBPM or Deezer.'
                   : 'Type a title and add it as a new song, or reconnect to search the catalog.'}
               </p>
             </div>
@@ -328,10 +434,10 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
             <p className="song-search-hint">Press Search to look up “{cleanedQuery}”.</p>
           )}
 
-          {status === 'searching' && (
+          {status === 'searching' && results.length === 0 && (
             <div className="song-search-empty" role="status">
               <span className="song-search-spinner" aria-hidden />
-              <p>Searching Deezer…</p>
+              <p>Searching SongBPM and Deezer…</p>
             </div>
           )}
 
@@ -339,7 +445,7 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
             <div className="song-search-empty error" role="alert">
               <p>{errorReason ? ERROR_TEXT[errorReason] : ERROR_TEXT.unavailable}</p>
               {errorReason !== 'offline' && (
-                <button type="button" className="secondary-button" onClick={() => void runSearch()}>
+                <button type="button" className="secondary-button" onClick={() => void runSearch(true)}>
                   Try again
                 </button>
               )}
@@ -352,11 +458,40 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
             </div>
           )}
 
+          {status === 'searching' && results.length > 0 && (
+            <p className="song-search-hint" role="status">
+              Updating results…
+            </p>
+          )}
+
+          {status === 'done' && results.length > 0 && (
+            <div className="song-search-source">
+              <span>
+                {source === 'local'
+                  ? 'From your saved library'
+                  : source === 'songbpm'
+                    ? 'Tempos from SongBPM'
+                    : 'Tempos from Deezer'}
+              </span>
+              <span className="song-search-source-actions">
+                <em>
+                  {results.length} {results.length === 1 ? 'match' : 'matches'}
+                </em>
+                {source === 'local' && (
+                  <button type="button" className="text-button" onClick={() => void runSearch(true)}>
+                    Search online
+                  </button>
+                )}
+              </span>
+            </div>
+          )}
+
           {results.length > 0 && (
             <ul className="song-search-results" aria-label="Song results">
               {results.map((result) => {
                 const already = songs.some((song) => isSameSong(song, result));
-                const bpm = bpms[result.id];
+                const bpm = result.bpm !== undefined ? result.bpm : bpms[result.id];
+                const failed = bpmFailed[result.id] === true;
                 const duration = formatDuration(result.durationSec);
                 const meta = [result.artist, result.album].filter(Boolean).join(' · ');
                 return (
@@ -369,20 +504,35 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
                       </span>
                     </div>
                     <div className="song-search-result-side">
-                      <span
-                        className={`song-search-bpm ${
-                          bpm === null ? 'missing' : bpm === undefined ? 'loading' : ''
-                        }`.trim()}
-                        title={
-                          bpm
-                            ? 'Tempo from the song catalog'
-                            : bpm === null
-                              ? 'Tempo not available'
-                              : 'Loading tempo'
-                        }
-                      >
-                        {bpm === undefined ? 'BPM …' : bpm === null ? 'BPM —' : `BPM ${bpm}`}
-                      </span>
+                      {failed ? (
+                        <button
+                          type="button"
+                          className="song-search-bpm missing retry"
+                          onClick={() => void retryBpm(result)}
+                          title="Tempo lookup failed — tap to retry"
+                          aria-label={`Retry tempo lookup for ${result.title}`}
+                        >
+                          BPM ?
+                        </button>
+                      ) : (
+                        <span
+                          className={`song-search-bpm ${
+                            bpm === null ? 'missing' : bpm === undefined ? 'loading' : ''
+                          }`.trim()}
+                          title={
+                            bpm
+                              ? result.timeSignature
+                                ? `Tempo and meter from ${source === 'songbpm' ? 'SongBPM' : 'the catalog'}`
+                                : 'Tempo from the song catalog'
+                              : bpm === null
+                                ? 'Tempo not available'
+                                : 'Loading tempo'
+                          }
+                        >
+                          {bpm === undefined ? 'BPM …' : bpm === null ? 'BPM —' : `BPM ${bpm}`}
+                          {result.timeSignature ? ` · ${result.timeSignature.numerator}/${result.timeSignature.denominator}` : ''}
+                        </span>
+                      )}
                       {already ? (
                         <div className="song-search-in-set">
                           <span className="song-search-badge">
@@ -433,9 +583,13 @@ export function SongSearchDialog({ songs, previous, onAdd, onClose }: Props) {
         </div>
 
         <footer className="song-search-foot">
-          <a href="https://www.deezer.com" target="_blank" rel="noreferrer">
-            Search powered by Deezer
-          </a>
+          <span>
+            Tempos by{' '}
+            <a href="https://getsongbpm.com" target="_blank" rel="noreferrer">
+              GetSongBPM
+            </a>{' '}
+            and Deezer
+          </span>
           <button type="button" className="secondary-button" onClick={onClose}>
             Done
           </button>

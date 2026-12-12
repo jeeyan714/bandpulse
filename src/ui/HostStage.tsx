@@ -4,12 +4,7 @@ import { MetronomeEngine } from '../core/audio/metronome-engine';
 import type { ClickPlayer } from '../core/audio/click-player';
 import { HostEngine } from '../core/host/engine';
 import { HostSession } from '../core/session/host-session';
-import {
-  CLICK_SOUND_OPTIONS,
-  type ClickSound,
-  type Setlist,
-  type Subdivision,
-} from '../core/types';
+import { type ClickSound, type Setlist } from '../core/types';
 import type { ConnectionState } from '../core/sync/protocol';
 import { countInTicks, tickAt, tickDurationMs, tickTime } from '../core/timing';
 import {
@@ -20,9 +15,8 @@ import {
 import { isNativeHost } from '../native/lan-relay';
 import { createHostTransport } from './transports';
 import { useStageClock } from './useStageClock';
-import { BpmReadout, BeatGrid, PhaseChip, SongMeta, subdivisionLabel } from './StageDisplay';
-import { NumberField } from './NumberField';
-import { Dropdown } from './Dropdown';
+import { BpmReadout, BeatGrid, PhaseChip, SongMeta } from './StageDisplay';
+import { StageControls } from './StageControls';
 import { QrCode } from './QrCode';
 import { isLocalhostUrl } from './qr';
 import { RelayTest } from './RelayTest';
@@ -567,249 +561,33 @@ export function HostStage({
             </div>
           </div>
 
+          {!stageMode && (
+            <StageControls
+              song={song}
+              setlist={setlist}
+              songIndex={snapshot.songIndex}
+              transition={snapshot.transition}
+              volume={volume}
+              clickSound={clickSound}
+              onBpm={(value) => engine.setBpm(value)}
+              onCountIn={(bars) => engine.setCountInBars(bars)}
+              onTimeSignature={(numerator, denominator) =>
+                engine.setTimeSignature({ numerator, denominator })
+              }
+              onSubdivision={(value) => engine.setSubdivision(value)}
+              onTransitionMode={(mode) => engine.setTransitionMode(mode)}
+              onGap={(seconds) => engine.setGapSeconds(seconds)}
+              onCountInOnAdvance={(value) => engine.setCountInOnAdvance(value)}
+              onTone={onClickSound}
+              onVolume={onVolume}
+              onJump={(index) => void ensureAudio().then(() => engine.jumpTo(index))}
+            />
+          )}
+
           <p className="keyboard-hint">
             <kbd>Space</kbd> start / stop · <kbd>←</kbd><kbd>→</kbd> songs · <kbd>T</kbd> tap
           </p>
         </main>
-
-        {!stageMode && (
-          <aside className="stage-side">
-            {setlist && (
-              <section className="side-section rail-section">
-                <div className="side-heading">
-                  <h2>Setlist</h2>
-                  <span>{setlist.name}</span>
-                </div>
-                <ol className="setlist-rail">
-                  {setlist.songs.map((item, index) => {
-                    const active = index === snapshot.songIndex;
-                    return (
-                      <li key={item.id} className={active ? 'active' : ''}>
-                        <button onClick={() => void ensureAudio().then(() => engine.jumpTo(index))}>
-                          <span className="rail-index">{String(index + 1).padStart(2, '0')}</span>
-                          <span className="rail-main">
-                            <strong>{item.title}</strong>
-                            <em>
-                              {item.bpm} BPM · {item.timeSignature.numerator}/{item.timeSignature.denominator}
-                            </em>
-                          </span>
-                          {active && <span className="rail-now">NOW</span>}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </section>
-            )}
-
-            <section className="side-section">
-              <div className="side-heading">
-                <h2>Tempo & meter</h2>
-              </div>
-              <div className="control-grid">
-                <label>
-                  <span>BPM</span>
-                  <NumberField
-                    value={song.bpm}
-                    min={30}
-                    max={300}
-                    onCommit={(value) => value !== null && engine.setBpm(value)}
-                  />
-                </label>
-                <div className="control-field">
-                  <span>Count-in</span>
-                  <Dropdown
-                    value={String(song.countInBars)}
-                    ariaLabel="Count-in bars"
-                    onChange={(value) => engine.setCountInBars(Number(value))}
-                    options={[0, 1, 2, 3, 4].map((bars) => ({
-                      value: String(bars),
-                      label: bars === 0 ? 'None' : `${bars} bar${bars > 1 ? 's' : ''}`,
-                    }))}
-                  />
-                </div>
-              </div>
-
-              <span className="field-label small">Time signature</span>
-              <div className="signature-row">
-                <Dropdown
-                  value={String(song.timeSignature.numerator)}
-                  ariaLabel="Time signature numerator"
-                  onChange={(value) =>
-                    engine.setTimeSignature({
-                      numerator: Number(value),
-                      denominator: song.timeSignature.denominator,
-                    })
-                  }
-                  options={Array.from({ length: 16 }, (_, index) => ({
-                    value: String(index + 1),
-                    label: String(index + 1),
-                  }))}
-                />
-                <span className="slash">/</span>
-                <Dropdown
-                  value={String(song.timeSignature.denominator)}
-                  ariaLabel="Time signature denominator"
-                  onChange={(value) =>
-                    engine.setTimeSignature({
-                      numerator: song.timeSignature.numerator,
-                      denominator: Number(value) === 8 ? 8 : 4,
-                    })
-                  }
-                  options={[
-                    { value: '4', label: '4' },
-                    { value: '8', label: '8' },
-                  ]}
-                />
-                <div className="preset-row">
-                  {[
-                    { numerator: 4, denominator: 4 },
-                    { numerator: 3, denominator: 4 },
-                    { numerator: 6, denominator: 8 },
-                    { numerator: 7, denominator: 8 },
-                  ].map((preset) => (
-                    <button
-                      key={`${preset.numerator}/${preset.denominator}`}
-                      className={
-                        song.timeSignature.numerator === preset.numerator &&
-                        song.timeSignature.denominator === preset.denominator
-                          ? 'active'
-                          : ''
-                      }
-                      onClick={() =>
-                        engine.setTimeSignature({
-                          numerator: preset.numerator,
-                          denominator: preset.denominator === 8 ? 8 : 4,
-                        })
-                      }
-                    >
-                      {preset.numerator}/{preset.denominator}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <span className="field-label small">Subdivision</span>
-              <div className="segmented subdivision">
-                {([1, 2, 3, 4] as Subdivision[]).map((value) => (
-                  <button
-                    key={value}
-                    className={song.subdivision === value ? 'active' : ''}
-                    onClick={() => engine.setSubdivision(value)}
-                    title={subdivisionLabel(value)}
-                  >
-                    {value === 1 ? '¼' : value === 2 ? '⅛' : value === 3 ? '⅛T' : '1/16'}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {setlist && (
-              <section className="side-section">
-                <div className="side-heading">
-                  <h2>Transition</h2>
-                </div>
-                <div className="segmented">
-                  <button
-                    className={snapshot.transition?.mode === 'hold' ? 'active' : ''}
-                    onClick={() => engine.setTransitionMode('hold')}
-                  >
-                    Hold for cue
-                  </button>
-                  <button
-                    className={snapshot.transition?.mode === 'auto' ? 'active' : ''}
-                    onClick={() => engine.setTransitionMode('auto')}
-                  >
-                    Auto advance
-                  </button>
-                </div>
-                <div className="control-grid">
-                  <label>
-                    <span>Gap (s)</span>
-                    <NumberField
-                      value={snapshot.transition?.gapSeconds ?? 0}
-                      min={0}
-                      max={60}
-                      step={0.5}
-                      onCommit={(value) => engine.setGapSeconds(value ?? 0)}
-                    />
-                  </label>
-                  <label className="check-field">
-                    <input
-                      type="checkbox"
-                      checked={snapshot.transition?.countInOnAdvance ?? false}
-                      onChange={(event) => engine.setCountInOnAdvance(event.target.checked)}
-                    />
-                    <span>Count-in on advance</span>
-                  </label>
-                </div>
-                <p className="field-help">Live changes don't overwrite the saved setlist.</p>
-              </section>
-            )}
-
-            <section className="side-section">
-              <div className="side-heading">
-                <h2>Output</h2>
-              </div>
-              <div className="tone-field">
-                <span>Click tone · this device</span>
-                <Dropdown
-                  value={clickSound}
-                  ariaLabel="Click tone"
-                  compact
-                  onChange={(value) => onClickSound(value as ClickSound)}
-                  options={CLICK_SOUND_OPTIONS.map((option) => ({
-                    value: option.id,
-                    label: option.label,
-                  }))}
-                />
-              </div>
-              <label className="volume-field">
-                <SoundIcon size={18} />
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  onChange={(event) => onVolume(Number(event.target.value))}
-                  aria-label="Click volume"
-                />
-              </label>
-              <div className="side-actions">
-                <button className="secondary-button" onClick={() => void copy(clientUrl, 'Join link copied')}>
-                  <CopyIcon size={16} />
-                  Copy join link
-                </button>
-                <button className="secondary-button" onClick={() => setShowQr(true)}>
-                  <QrIcon size={16} />
-                  Show QR
-                </button>
-                <button className="secondary-button" onClick={() => setShowTest(true)}>
-                  <WifiIcon size={16} />
-                  Test connection
-                </button>
-              </div>
-              <p className="field-help">
-                {config.transport === 'lan'
-                  ? `Relay: ${config.relayUrl || 'auto'}`
-                  : 'Same-device demo channel. Switch to LAN to invite other phones.'}
-              </p>
-              <div className="client-list">
-                {hostState.clients.length === 0 ? (
-                  <p className="empty-clients">No bandmates connected yet.</p>
-                ) : (
-                  hostState.clients.map((client) => (
-                    <span className="client-chip" key={client.id}>
-                      <span className="client-avatar">{client.name.slice(0, 1).toUpperCase()}</span>
-                      {client.name}
-                    </span>
-                  ))
-                )}
-              </div>
-            </section>
-          </aside>
-        )}
       </div>
 
       {showQr && (
@@ -857,6 +635,19 @@ export function HostStage({
                 phones.
               </p>
             )}
+            <div className="pairing-bandmates">
+              <span>Bandmates</span>
+              {hostState.clients.length === 0 ? (
+                <em>None connected yet</em>
+              ) : (
+                hostState.clients.map((client) => (
+                  <span className="client-chip" key={client.id}>
+                    <span className="client-avatar">{client.name.slice(0, 1).toUpperCase()}</span>
+                    {client.name}
+                  </span>
+                ))
+              )}
+            </div>
             <div className="pairing-actions">
               <button
                 className="secondary-button"

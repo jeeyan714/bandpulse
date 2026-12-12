@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { makeId } from '../core/sync/protocol';
 import {
-  createSetlist,
-  createSong,
-  parseSetlistJson,
-  serialiseSetlist,
-} from '../core/storage';
+  MAX_IMPORT_BYTES,
+  parseSetlistFile,
+  prepareImportedSetlists,
+  serialiseSetlistBundle,
+  serialiseSetlistFile,
+} from '../core/setlist-file';
+import { createSetlist, createSong } from '../core/storage';
 import type { Setlist, Song, Subdivision } from '../core/types';
+import { exportJsonFile } from './export-file';
+import { ConfirmDialog } from './ConfirmDialog';
 import { Dropdown } from './Dropdown';
 import { NumberField } from './NumberField';
 import { SongSearchDialog } from './SongSearchDialog';
@@ -25,17 +28,26 @@ import {
 
 interface Props {
   setlists: Setlist[];
+  songbpmKey: string;
   onChange: (setlists: Setlist[]) => void;
   onExit: () => void;
   onHost: (setlistId: string) => void;
 }
 
-export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
+export function SetlistEditor({ setlists, songbpmKey, onChange, onExit, onHost }: Props) {
   const [selectedId, setSelectedId] = useState(setlists[0]?.id ?? '');
-  const [importError, setImportError] = useState('');
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
+    null,
+  );
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    setlists: Setlist[];
+  } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const importRef = useRef<HTMLInputElement | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const searchButtonRef = useRef<HTMLButtonElement | null>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!setlists.some((setlist) => setlist.id === selectedId)) {
@@ -44,6 +56,11 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   }, [selectedId, setlists]);
 
   const selected = setlists.find((setlist) => setlist.id === selectedId) ?? null;
+  const pendingDelete =
+    setlists.find((setlist) => setlist.id === pendingDeleteId) ?? null;
+  const importSongCount = pendingImport
+    ? pendingImport.setlists.reduce((total, setlist) => total + setlist.songs.length, 0)
+    : 0;
 
   useEffect(() => {
     if (!selected) setSearchOpen(false);
@@ -104,43 +121,106 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
     setSelectedId(setlist.id);
   };
 
-  const removeSetlist = (id: string) => {
-    if (!window.confirm('Delete this setlist and all of its songs?')) return;
-    onChange(setlists.filter((setlist) => setlist.id !== id));
+  const closeDeleteDialog = () => {
+    setPendingDeleteId(null);
+    window.setTimeout(() => deleteButtonRef.current?.focus(), 0);
   };
 
-  const exportSelected = () => {
-    if (!selected) return;
+  const removeSetlist = (id: string) => {
+    setPendingDeleteId(id);
+  };
+
+  const confirmDeleteSetlist = () => {
+    if (!pendingDeleteId) return;
+    onChange(setlists.filter((setlist) => setlist.id !== pendingDeleteId));
+    closeDeleteDialog();
+  };
+
+  const exportSelected = async () => {
+    if (!selected || exporting) return;
     const slug =
       selected.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'bandpulse-setlist';
-    const blob = new Blob([serialiseSetlist(selected)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${slug}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    try {
+      const outcome = await exportJsonFile(
+        `${slug}.json`,
+        serialiseSetlistFile(selected),
+        `BandPulse set ${selected.name}`,
+      );
+      if (outcome === 'downloaded') {
+        setNotice({ kind: 'success', message: `Exported “${selected.name}”.` });
+      } else if (outcome === 'shared') {
+        setNotice({ kind: 'success', message: 'Share sheet opened.' });
+      }
+    } catch {
+      setNotice({ kind: 'error', message: 'Could not export the setlist. Try again.' });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const exportAll = async () => {
+    if (setlists.length === 0 || exporting) return;
+    setExporting(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      const outcome = await exportJsonFile(
+        `bandpulse-setlists-${stamp}.json`,
+        serialiseSetlistBundle(setlists),
+        'BandPulse setlists',
+      );
+      if (outcome === 'downloaded') {
+        setNotice({ kind: 'success', message: `Exported ${setlists.length} setlists.` });
+      } else if (outcome === 'shared') {
+        setNotice({ kind: 'success', message: 'Share sheet opened.' });
+      }
+    } catch {
+      setNotice({ kind: 'error', message: 'Could not export the setlists. Try again.' });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    const imported = prepareImportedSetlists(pendingImport.setlists, setlists);
+    const songCount = imported.reduce((total, setlist) => total + setlist.songs.length, 0);
+    onChange([...setlists, ...imported]);
+    setSelectedId(imported[0]?.id ?? selectedId);
+    setPendingImport(null);
+    setNotice({
+      kind: 'success',
+      message: `Imported ${imported.length} ${
+        imported.length === 1 ? 'setlist' : 'setlists'
+      } · ${songCount} ${songCount === 1 ? 'song' : 'songs'}.`,
+    });
   };
 
   const importFile = async (file: File | undefined) => {
     if (!file) return;
-    const parsed = parseSetlistJson(await file.text());
-    if (!parsed) {
-      setImportError('That file is not a valid BandPulse setlist.');
+    setNotice(null);
+    if (file.size > MAX_IMPORT_BYTES) {
+      setNotice({ kind: 'error', message: 'That file is too large to import (5 MB max).' });
       return;
     }
-    const imported: Setlist = {
-      ...parsed,
-      id: makeId('set'),
-      name: `${parsed.name} (imported)`,
-      songs: parsed.songs.map((song) => ({ ...song, id: makeId('song') })),
-    };
-    onChange([...setlists, imported]);
-    setSelectedId(imported.id);
-    setImportError('');
+
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setNotice({ kind: 'error', message: 'Could not read that file.' });
+      return;
+    }
+
+    const parsed = parseSetlistFile(text);
+    if (!parsed.ok) {
+      setNotice({ kind: 'error', message: parsed.error });
+      return;
+    }
+    setPendingImport({ fileName: file.name, setlists: parsed.setlists });
   };
 
   return (
@@ -155,7 +235,11 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
           </div>
         </div>
         <div className="stage-top-right">
-          <button className="secondary-button" onClick={exportSelected} disabled={!selected}>
+          <button
+            className="secondary-button"
+            onClick={() => void exportSelected()}
+            disabled={!selected || exporting}
+          >
             <DownloadIcon size={16} />
             Export
           </button>
@@ -163,7 +247,6 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
             <UploadIcon size={16} />
             Import
             <input
-              ref={importRef}
               type="file"
               accept="application/json,.json"
               onChange={(event) => {
@@ -184,7 +267,11 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
       </header>
 
       <div className="editor-mobile-actions">
-        <button className="secondary-button" onClick={exportSelected} disabled={!selected}>
+        <button
+          className="secondary-button"
+          onClick={() => void exportSelected()}
+          disabled={!selected || exporting}
+        >
           <DownloadIcon size={16} />
           Export
         </button>
@@ -210,9 +297,15 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
         </button>
       </div>
 
-      {importError && (
-        <div className="editor-error" role="alert">
-          {importError}
+      {notice && (
+        <div
+          className={`editor-notice ${notice.kind === 'error' ? 'error' : ''}`}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+        >
+          <span>{notice.message}</span>
+          <button className="text-button" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -244,31 +337,37 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
             <PlusIcon size={18} />
             New setlist
           </button>
+          <button
+            className="secondary-button wide"
+            onClick={() => void exportAll()}
+            disabled={setlists.length === 0 || exporting}
+          >
+            <DownloadIcon size={18} />
+            Export all sets
+          </button>
         </aside>
 
         {selected ? (
           <main className="editor-main">
-            <section className="editor-card setlist-head">
-              <label className="field">
-                <span>Setlist name</span>
-                <input
-                  value={selected.name}
-                  onChange={(event) => updateSetlist(selected.id, { name: event.target.value })}
-                  placeholder="Saturday night"
-                />
-              </label>
-              <div className="setlist-head-actions">
-                <button className="text-button danger" onClick={() => removeSetlist(selected.id)}>
-                  <TrashIcon size={16} />
-                  Delete set
-                </button>
-              </div>
-            </section>
-
-            <section className="editor-card">
-              <div className="card-heading">
-                <div>
-                  <h2>Transitions</h2>
+            <section className="editor-card set-settings">
+              <div className="setlist-head">
+                <label className="field">
+                  <span>Setlist name</span>
+                  <input
+                    value={selected.name}
+                    onChange={(event) => updateSetlist(selected.id, { name: event.target.value })}
+                    placeholder="Saturday night"
+                  />
+                </label>
+                <div className="setlist-head-actions">
+                  <button
+                    ref={deleteButtonRef}
+                    className="text-button danger"
+                    onClick={() => removeSetlist(selected.id)}
+                  >
+                    <TrashIcon size={16} />
+                    Delete set
+                  </button>
                 </div>
               </div>
               <div className="transition-grid">
@@ -295,7 +394,7 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                   </button>
                 </div>
                 <label className="field">
-                  <span>Silent gap (seconds)</span>
+                  <span>Gap (s)</span>
                   <NumberField
                     value={selected.transition.gapSeconds}
                     min={0}
@@ -321,7 +420,7 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                       })
                     }
                   />
-                  <span>Count-in on automatic advance</span>
+                  <span>Count-in on advance</span>
                 </label>
               </div>
               <p className="field-help">
@@ -484,31 +583,29 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                         />
                       </div>
                     </div>
-                  </div>
-
-                  <div className="song-editor-subdivision">
-                    <span>Subdivision</span>
-                    <div className="segmented subdivision">
-                      {([1, 2, 3, 4] as Subdivision[]).map((value) => (
-                        <button
-                          key={value}
-                          className={song.subdivision === value ? 'active' : ''}
-                          onClick={() => updateSong(selected.id, song.id, { subdivision: value })}
-                        >
-                          {value === 1 ? '¼' : value === 2 ? '⅛' : value === 3 ? '⅛T' : '1/16'}
-                        </button>
-                      ))}
+                    <div className="editor-control-field song-field-subdivision">
+                      <span>Subdivision</span>
+                      <div className="segmented subdivision">
+                        {([1, 2, 3, 4] as Subdivision[]).map((value) => (
+                          <button
+                            key={value}
+                            className={song.subdivision === value ? 'active' : ''}
+                            onClick={() => updateSong(selected.id, song.id, { subdivision: value })}
+                          >
+                            {value === 1 ? '¼' : value === 2 ? '⅛' : value === 3 ? '⅛T' : '1/16'}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
-                  <textarea
+                  <input
                     className="song-notes"
                     value={song.notes ?? ''}
                     onChange={(event) =>
                       updateSong(selected.id, song.id, { notes: event.target.value })
                     }
                     placeholder="Stage note — feel, cue, who counts in…"
-                    rows={2}
                   />
                 </li>
               ))}
@@ -543,10 +640,54 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
         )}
       </div>
 
+      {pendingImport && (
+        <ConfirmDialog
+          title="Import setlists?"
+          message={`“${pendingImport.fileName}” contains ${
+            pendingImport.setlists.length
+          } ${pendingImport.setlists.length === 1 ? 'setlist' : 'setlists'} · ${importSongCount} ${
+            importSongCount === 1 ? 'song' : 'songs'
+          }.`}
+          confirmLabel="Import"
+          onConfirm={confirmImport}
+          onCancel={() => setPendingImport(null)}
+        >
+          <ul className="import-preview-list">
+            {pendingImport.setlists.map((setlist, index) => (
+              <li key={`${setlist.id}-${index}`}>
+                <strong>{setlist.name || 'Untitled set'}</strong>
+                <span>
+                  {setlist.songs.length} {setlist.songs.length === 1 ? 'song' : 'songs'}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="field-help">
+            Duplicate names will be renamed with “(imported)”. Nothing is saved until you
+            confirm.
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Delete setlist?"
+          message={`“${pendingDelete.name || 'Untitled set'}” and its ${pendingDelete.songs.length} ${
+            pendingDelete.songs.length === 1 ? 'song' : 'songs'
+          } will be removed. This can’t be undone.`}
+          confirmLabel="Delete setlist"
+          cancelLabel="Keep set"
+          danger
+          onConfirm={confirmDeleteSetlist}
+          onCancel={closeDeleteDialog}
+        />
+      )}
+
       {searchOpen && selected && (
         <SongSearchDialog
           songs={selected.songs}
           previous={selected.songs[selected.songs.length - 1]}
+          songbpmKey={songbpmKey}
           onAdd={(song) => updateSetlist(selected.id, { songs: [...selected.songs, song] })}
           onClose={() => {
             setSearchOpen(false);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { ClickPlayer } from './core/audio/click-player';
+import { rememberSongsFromSetlists } from './core/song-library';
 import { makeRoomCode } from './core/sync/protocol';
 import {
   loadSetlists,
@@ -87,6 +88,12 @@ export function App() {
     player.setVolume(settings.volume);
     player.setSound(settings.clickSound);
   }, [settings, player]);
+
+  // Keep the local song library warm so songs already in any setlist are
+  // searchable without touching SongBPM or Deezer.
+  useEffect(() => {
+    rememberSongsFromSetlists(setlists);
+  }, [setlists]);
 
   useEffect(() => {
     if (!isNativeHost()) return;
@@ -371,6 +378,7 @@ export function App() {
         <div className="tab-panel" hidden={view !== 'editor'}>
           <SetlistEditor
             setlists={setlists}
+            songbpmKey={settings.songbpmKey}
             onChange={updateSetlists}
             onExit={() => setView('home')}
             onHost={(setlistId) => {
