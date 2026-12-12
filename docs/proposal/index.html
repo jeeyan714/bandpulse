@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BandPulse — UI direction proposal</title>
+<style>
+  :root {
+    --bg: #0b0b0c;
+    --panel: #121214;
+    --line: #242427;
+    --line-soft: #1c1c1f;
+    --text: #ededf0;
+    --muted: #9b9ba3;
+    --muted-2: #6e6e77;
+    --accent: #c8f04b;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 48px 24px 96px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { max-width: 70ch; margin-bottom: 56px; }
+  .eyebrow {
+    margin: 0 0 14px;
+    color: var(--muted-2);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  h1 {
+    margin: 0 0 16px;
+    font-size: clamp(34px, 5vw, 52px);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede { margin: 0; color: var(--muted); font-size: 16px; max-width: 62ch; }
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1px;
+    margin: 40px 0 64px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--line-soft);
+    overflow: hidden;
+  }
+  .principle { padding: 20px; background: var(--panel); }
+  .principle h2 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .principle p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  section { margin-bottom: 64px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .section-head span { color: var(--muted-2); font-size: 12px; }
+  .shots { display: grid; gap: 20px; }
+  .shots.two { grid-template-columns: 1fr 1fr; }
+  figure { margin: 0; }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #000;
+  }
+  figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    color: var(--muted-2);
+    font-size: 12px;
+  }
+  figcaption strong { color: var(--muted); font-weight: 500; }
+  .note {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .note strong { color: var(--text); font-weight: 500; }
+  footer {
+    padding-top: 24px;
+    border-top: 1px solid var(--line-soft);
+    color: var(--muted-2);
+    font-size: 12px;
+  }
+  code {
+    padding: 1px 5px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  @media (max-width: 860px) {
+    .shots.two { grid-template-columns: 1fr; }
+    body { padding: 32px 16px 64px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">BandPulse · UI direction · approved visual reference</p>
+    <h1>The quiet <em>instrument</em>.</h1>
+    <p class="lede">
+      Same product, same features. The interface stops performing and starts behaving like
+      professional gear: neutral surfaces, one signal colour, sentence-case type, and far fewer
+      boxes. This preview was approved and is now ported into <code>src/styles.css</code>.
+    </p>
+  </header>
+
+  <div class="principles">
+    <div class="principle">
+      <h2>One signal colour</h2>
+      <p>Lime only marks what is live: the beat, the connection, the active tempo. It is no longer a background fill.</p>
+    </div>
+    <div class="principle">
+      <h2>Neutral, flat surfaces</h2>
+      <p>Graphite replaces blue-black. No gradients, glows or coloured shadows. Hairlines group content instead of nested cards.</p>
+    </div>
+    <div class="principle">
+      <h2>Type that reads</h2>
+      <p>The condensed all-caps display face is retired. Sentence case, normal tracking, tabular numbers for tempo.</p>
+    </div>
+    <div class="principle">
+      <h2>White primary actions</h2>
+      <p>Primary buttons are neutral and high-contrast. Fluorescent buttons are the loudest tell of a generated dashboard.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="section-head">
+      <h2>Home</h2>
+      <span>Before / after · 1440 × 1000</span>
+    </div>
+    <div class="shots two">
+      <figure>
+        <img src="shots/01-home-before.png" alt="Current home screen" />
+        <figcaption><span>Current</span><span>Neon fill · condensed caps · glows</span></figcaption>
+      </figure>
+      <figure>
+        <img src="shots/02-home-after.png" alt="Proposed home screen" />
+        <figcaption><strong>Proposed</strong><span>Neutral · calm · one accent</span></figcaption>
+      </figure>
+    </div>
+    <div class="note">
+      <strong>What changed:</strong> the hero is set in a normal case with tighter spacing, the
+      role switcher reads as a quiet segmented control, the relay state is a plain row, and the
+      primary action is white. The page no longer has a coloured light source behind it.
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Host stage</h2>
+      <span>Playing · 1440 × 1000</span>
+    </div>
+    <div class="shots">
+      <figure>
+        <img src="shots/06-host-playing-after.png" alt="Proposed host stage while playing" />
+        <figcaption><strong>Proposed</strong><span>Tempo is the only hero · beat dots carry the pulse</span></figcaption>
+      </figure>
+    </div>
+    <div class="note">
+      <strong>What changed:</strong> the boxed beat cells became four dots, the nudge buttons and
+      transport controls lost their heavy chrome, the sidebar stopped being four cards stacked in
+      a column, and the stop control is a neutral surface with a lime state mark. Room code and
+      status are plain text, not badges.
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Mobile</h2>
+      <span>390 × 844</span>
+    </div>
+    <div class="shots two">
+      <figure>
+        <img src="shots/04-home-mobile.png" alt="Proposed mobile home" />
+        <figcaption><strong>Home</strong><span>Same control heights, less ink</span></figcaption>
+      </figure>
+      <figure>
+        <img src="shots/07-host-mobile-after.png" alt="Proposed mobile host stage" />
+        <figcaption><strong>Host</strong><span>Controls stack cleanly above the setlist</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Light theme, settings and editor</h2>
+      <span>Same tokens, no separate styling pass</span>
+    </div>
+    <div class="shots two">
+      <figure>
+        <img src="shots/03-home-after-light.png" alt="Proposed light home" />
+        <figcaption><strong>Light</strong><span>Warm paper, black primary action</span></figcaption>
+      </figure>
+      <figure>
+        <img src="shots/08-settings-after.png" alt="Proposed settings" />
+        <figcaption><strong>Settings</strong><span>Neutral sliders, quiet section heads</span></figcaption>
+      </figure>
+    </div>
+    <div class="shots" style="margin-top: 20px">
+      <figure>
+        <img src="shots/09-editor-after.png" alt="Proposed setlist editor" />
+        <figcaption><strong>Setlist editor</strong><span>Dense data without uppercase noise</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <footer>
+    Approved reference. The shipped implementation lives in <code>src/styles.css</code>;
+    this folder keeps the original preview stylesheet, screenshots and capture script.
+  </footer>
+</div>
+</body>
+</html>
