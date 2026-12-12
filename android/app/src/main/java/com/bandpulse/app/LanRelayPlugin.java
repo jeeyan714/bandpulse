@@ -1,6 +1,7 @@
 package com.bandpulse.app;
 
 import com.bandpulse.app.relay.AndroidAssetSource;
+import com.bandpulse.app.relay.DiscoveryService;
 import com.bandpulse.app.relay.LanRelayServer;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -30,6 +31,7 @@ public class LanRelayPlugin extends Plugin {
 
     private static final int DEFAULT_PORT = 8787;
     private LanRelayServer server;
+    private DiscoveryService.Responder discoveryResponder;
     private int port = DEFAULT_PORT;
 
     @Override
@@ -49,11 +51,17 @@ public class LanRelayPlugin extends Plugin {
         final int port = call.getInt("port", DEFAULT_PORT);
         new Thread(() -> {
             try {
+                List<DiscoveryService.Endpoint> endpoints = DiscoveryService.discover(port, 700);
+                if (endpoints.isEmpty()) {
+                    for (String address : findRelays(port)) {
+                        endpoints.add(new DiscoveryService.Endpoint(address, port));
+                    }
+                }
                 JSArray relays = new JSArray();
-                for (String address : findRelays(port)) {
+                for (DiscoveryService.Endpoint endpoint : endpoints) {
                     JSObject entry = new JSObject();
-                    entry.put("address", address);
-                    entry.put("port", port);
+                    entry.put("address", endpoint.address);
+                    entry.put("port", endpoint.port);
                     relays.put(entry);
                 }
                 JSObject result = new JSObject();
@@ -144,9 +152,15 @@ public class LanRelayPlugin extends Plugin {
         next.startRelay();
         server = next;
         port = next.getListeningPort();
+        discoveryResponder = new DiscoveryService.Responder(port);
+        discoveryResponder.start();
     }
 
     private synchronized void stopRelay() {
+        if (discoveryResponder != null) {
+            discoveryResponder.stop();
+            discoveryResponder = null;
+        }
         if (server != null) {
             server.stop();
             server = null;

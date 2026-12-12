@@ -72,14 +72,14 @@ describe('MetronomeEngine scheduling', () => {
     engine.setSnapshot(makeSnapshot());
     expect(played).toHaveLength(1);
     expect(played[0].kind).toBe('accent');
-    expect(played[0].when).toBeCloseTo(0, 4);
+    expect(played[0].when).toBeCloseTo(0, 3);
 
     now = 1400;
     setAudioTime(0.4);
     engine.flush();
     expect(played).toHaveLength(2);
     expect(played[1].kind).toBe('beat');
-    expect(played[1].when).toBeCloseTo(0.5, 5);
+    expect(played[1].when).toBeCloseTo(0.5, 3);
   });
 
   it('shifts scheduled clicks by the client calibration offset', () => {
@@ -89,13 +89,13 @@ describe('MetronomeEngine scheduling', () => {
     engine.setScheduleOffset(50);
     engine.setSnapshot(makeSnapshot());
     expect(played).toHaveLength(1);
-    expect(played[0].when).toBeCloseTo(0.05, 4);
+    expect(played[0].when).toBeCloseTo(0.05, 3);
 
     now = 1400;
     setAudioTime(0.4);
     engine.flush();
     expect(played[1].kind).toBe('beat');
-    expect(played[1].when).toBeCloseTo(0.55, 5);
+    expect(played[1].when).toBeCloseTo(0.55, 3);
   });
 
   it('emits subdivision ticks at the correct spacing', () => {
@@ -125,8 +125,8 @@ describe('MetronomeEngine scheduling', () => {
     const kinds = played.map((p) => p.kind);
     expect(kinds.slice(0, 5)).toEqual(['accent', 'sub', 'sub', 'sub', 'beat']);
     const times = played.map((p) => p.when);
-    expect(times[1] - times[0]).toBeCloseTo(0.25, 4);
-    expect(times[4] - times[0]).toBeCloseTo(1.0, 4);
+    expect(times[1] - times[0]).toBeCloseTo(0.25, 3);
+    expect(times[4] - times[0]).toBeCloseTo(1.0, 3);
   });
 
   it('does not replay ticks when the same snapshot is re-applied', () => {

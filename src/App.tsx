@@ -176,7 +176,10 @@ export function App() {
   }, []);
 
   const launchHost = (launch: HostLaunch) => {
-    const roomCode = launch.roomCode || makeRoomCode(4);
+    const roomCode = launch.roomCode || settings.roomCode || makeRoomCode(4);
+    if (roomCode !== settings.roomCode) {
+      setSettings((current) => ({ ...current, roomCode }));
+    }
     void enableAudio();
     if (isNativeHost() && launch.transport === 'lan') {
       // Start the relay only when this instance becomes a LAN host.
@@ -209,7 +212,9 @@ export function App() {
         if (status) setNativeRelay(status);
       });
     }
-    await enableAudio();
+    // Start the WebSocket handshake and clock sync while the audio context is
+    // still starting; the first click waits for audio readiness anyway.
+    const audioReadyPromise = enableAudio();
     setJoinConfig({
       roomCode: launch.roomCode,
       transport: launch.transport,
@@ -219,6 +224,7 @@ export function App() {
       setlistId: null,
     });
     setView('client');
+    await audioReadyPromise;
   };
 
   const hostSetlist = hostConfig?.setlistId
@@ -309,7 +315,7 @@ export function App() {
           onOpenSettings={() => setView('settings')}
           onHostSetlist={(setlistId) =>
             launchHost({
-              roomCode: makeRoomCode(4),
+              roomCode: settings.roomCode || makeRoomCode(4),
               transport: shortcutTransport,
               relayUrl: shortcutRelayUrl,
               hostName: settings.hostName,
@@ -369,7 +375,7 @@ export function App() {
             onExit={() => setView('home')}
             onHost={(setlistId) => {
               launchHost({
-                roomCode: makeRoomCode(4),
+                roomCode: settings.roomCode || makeRoomCode(4),
                 transport: shortcutTransport,
                 relayUrl: shortcutRelayUrl,
                 hostName: settings.hostName,

@@ -120,7 +120,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.0.3-release.apk`.
+is `BandPulse-1.0.4-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -137,8 +137,9 @@ On launch the app:
 - starts the background click service when the host starts playing. The click keeps
   running with the screen off; stop it from the host stage or the notification.
 
-`npm run test:native` compiles `LanRelayServer` with `javac` and runs the real relay
-protocol against `dist/` on the JVM — no Android SDK needed. The Gradle build is the only
+`npm run test:native` compiles `LanRelayServer` and `DiscoveryService` with `javac` and
+runs the real relay plus UDP discovery protocol against `dist/` on the JVM — no Android
+SDK needed. The Gradle build is the only
 step that requires the SDK.
 
 Known limit: the relay runs inside the app process, so the host app must stay in the
@@ -248,13 +249,19 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   and delete controls on the title row, `Add song` no longer wraps, and the client footer
   splits transport and room actions across two balanced rows. A 390×844 layout audit found
   no touch targets under 44 px on Home or Settings.
-- **Automatic LAN pairing.** On Android, the Join tab scans the local Wi-Fi/hotspot for a
-  BandPulse relay, lists open rooms and fills the relay plus room code for you. The host
-  address is only a fallback under **Change**; `ws://localhost:8787` is labelled as this
-  device’s own relay and is never used for a remote host. The last host is remembered for
-  instant rejoin. The host relay starts only when the host stage opens, so a client or a
-  parallel app instance cannot steal port 8787. The host QR/link is built directly from
-  the relay plugin’s detected Wi-Fi address.
+- **Fast, stable LAN pairing.** Android hosts answer a UDP request on port 8788 with
+  their relay address; the Join tab normally finds the room in well under a second, with
+  the old TCP /24 scan kept as a fallback for networks that filter broadcast. Rooms use a
+  stable per-band code — **New code** rotates it — and a typed code alone is enough: the
+  client resolves the host, fills the relay and joins. A discovered room card joins in one
+  tap. The host address is only a fallback under **Change**, and `ws://localhost:8787` is
+  labelled as this device’s own relay. The host relay starts only when the host stage
+  opens, so a client or parallel app instance cannot steal port 8787. QR/browser links
+  remain the plan B.
+- **Faster entry.** A new client starts its ping burst immediately on welcome (the first
+  pong is enough to lock), and the WebSocket handshake runs while the audio context is
+  still starting, so the stage appears before audio is ready and clicks start as soon as
+  both are.
 - **Per-device sync calibration.** The client stage has a **Sync offset** control with a
   typed millisecond field, ±10 ms nudges and a slider (− earlier, + later). It shifts only
   this device’s scheduled clicks and is saved locally. **Auto calibrate** records the
@@ -468,11 +475,12 @@ scanner overlay opened with camera/photo fallback, the Join tab auto-queried the
 prefilled the open room, the in-app self-test passed on both
 the same-device channel and a real LAN relay (relay + LAN address + host welcome + pong
 + live snapshot), `npm run host` started the relay and printed a terminal QR for each
-LAN address, `npm run test:native` served `dist/` and passed the full host/client
-handshake on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
+LAN address, `npm run test:native` served `dist/`, passed the full host/client handshake
+and answered the new UDP discovery request on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.0.3 version footer rendered, the client stage showed the typed/slider Sync offset and
+the v1.0.4 version footer rendered, the host persisted its room code across a reload, the
+client stage showed the typed/slider Sync offset and
 Auto calibrate controls, the synthetic click-calibration tests recovered late/early/aligned
 offsets and ignored subdivision pips,
 the host minimised into the docked mini-player and stopped
@@ -480,7 +488,7 @@ from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 5, R8-minified) built successfully against
+and a signed release APK (versionCode 6, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
@@ -505,8 +513,10 @@ need a real-phone check.
   project and native plugin; the transport interface is isolated so the timing and
   setlist core stays unchanged.
 - **Same Wi-Fi:** any normal router Wi-Fi works; turn on the hotspot only when there is no
-  shared network. Guest networks and routers with AP/client isolation can block phone-to-
-  phone traffic — use the host phone's hotspot or disable isolation in that case.
+  shared network. Discovery uses a UDP request/reply plus a TCP /24 fallback. Guest
+  networks and routers with AP/client isolation can block both broadcast and peer-to-peer
+  traffic — use the host phone's hotspot, disable isolation, or fall back to the QR/manual
+  address under **Change**.
 - **Vercel cannot host the relay**, and an HTTPS Vercel page cannot open a plain `ws://`
   LAN socket. For offline multi-device rooms, use the relay-served LAN URL (the app now
   warns instead of silently failing); a trusted `wss://` relay is the alternative.

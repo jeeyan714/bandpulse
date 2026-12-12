@@ -17,6 +17,10 @@ const SERVER = path.join(
   ROOT,
   'android/app/src/main/java/com/bandpulse/app/relay/LanRelayServer.java',
 );
+const DISCOVERY = path.join(
+  ROOT,
+  'android/app/src/main/java/com/bandpulse/app/relay/DiscoveryService.java',
+);
 const DIST = path.join(ROOT, 'dist');
 const CACHE = path.join(ROOT, 'node_modules/.cache/bandpulse-native');
 const CLASSES = path.join(CACHE, 'classes');
@@ -91,10 +95,12 @@ async function waitForMessage(ws, label, predicate, timeoutMs = 5_000) {
 }
 
 const HARNESS_SOURCE = `import com.bandpulse.app.relay.LanRelayServer;
+import com.bandpulse.app.relay.DiscoveryService;
 import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 public class Harness {
     public static void main(String[] args) throws Exception {
@@ -108,6 +114,23 @@ public class Harness {
         server.startRelay();
         System.out.println("LISTENING " + server.getListeningPort());
         System.out.flush();
+        DiscoveryService.Responder responder = new DiscoveryService.Responder(server.getListeningPort());
+        responder.start();
+        try {
+            for (int attempt = 0; attempt < 3; attempt += 1) {
+                List<DiscoveryService.Endpoint> endpoints =
+                    DiscoveryService.discover(server.getListeningPort(), 700);
+                if (!endpoints.isEmpty()) {
+                    for (DiscoveryService.Endpoint endpoint : endpoints) {
+                        System.out.println("DISCOVER " + endpoint.address + " " + endpoint.port);
+                    }
+                    System.out.flush();
+                    break;
+                }
+            }
+        } finally {
+            responder.stop();
+        }
         Thread.currentThread().join();
     }
 }
@@ -128,6 +151,7 @@ async function main() {
       '-cp',
       jars.join(path.delimiter),
       SERVER,
+      DISCOVERY,
       HARNESS,
     ],
     { stdio: 'inherit' },
@@ -162,6 +186,16 @@ async function main() {
       throw new Error(`Unexpected health payload: ${JSON.stringify(health)}`);
     }
     console.log(`  health: ok, ${health.addresses.length} LAN address(es)`);
+
+    await waitFor('UDP discovery', async () => output.includes('DISCOVER '), 6_000);
+    const discovered = output
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('DISCOVER '))
+      .map((line) => line.split(' '));
+    if (!discovered.some((entry) => Number(entry[2]) === PORT)) {
+      throw new Error(`UDP discovery did not report port ${PORT}: ${JSON.stringify(discovered)}`);
+    }
+    console.log(`  UDP discovery replied with ${discovered.length} relay endpoint(s)`);
 
     const index = await fetch(`${BASE}/`).then((response) => response.text());
     if (!index.includes('id="root"')) throw new Error('Static index.html was not served');

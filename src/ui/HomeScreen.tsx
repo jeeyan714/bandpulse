@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { makeRoomCode } from '../core/sync/protocol';
 import type { AppSettings, Setlist } from '../core/types';
 import { defaultRelayUrl } from '../transport/websocket-transport';
@@ -33,6 +33,12 @@ export interface JoinLaunch {
   transport: 'local' | 'lan';
   relayUrl: string;
   name: string;
+}
+
+interface JoinableRoom {
+  code: string;
+  clients: number;
+  relayUrl: string;
 }
 
 interface Props {
@@ -100,23 +106,30 @@ export function HomeScreen({
   // Start in free play: a fresh host gets one continuous tempo instead of
   // immediately inheriting the demo setlist's auto-advance gaps.
   const [setlistId, setSetlistId] = useState<string>('');
-  const [roomKey, setRoomKey] = useState(0);
-  const roomCode = useMemo(() => makeRoomCode(4), [roomKey]);
+  // Stable per band: persisted in settings and rotated only by New code.
+  const [roomCode, setRoomCode] = useState(() => settings.roomCode || makeRoomCode(4));
   const [joinCode, setJoinCode] = useState(prefillCode);
   const [joinName, setJoinName] = useState('Bandmate');
   const [joinTransport, setJoinTransport] = useState<'local' | 'lan'>(
     prefillCode ? prefillTransport : autoLan ? 'lan' : 'local',
   );
   const [error, setError] = useState('');
-  const [rooms, setRooms] = useState<
-    Array<{ code: string; clients: number; relayUrl: string }>
-  >([]);
+  const [rooms, setRooms] = useState<JoinableRoom[]>([]);
   const [discovering, setDiscovering] = useState(false);
+  const [joining, setJoining] = useState(false);
   const autoScanned = useRef(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const httpsPage = isHttpsPage();
 
   const commitSettings = (next: Partial<AppSettings>) => onSettings({ ...settings, ...next });
+
+  useEffect(() => {
+    if (settings.roomCode !== roomCode) {
+      onSettings({ ...settings, roomCode });
+    }
+    // Only the code itself should trigger this write.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomCode, settings.roomCode]);
 
   const handleEnableAudio = async () => {
     const ok = await onEnableAudio();
@@ -151,8 +164,74 @@ export function HomeScreen({
     });
   };
 
-  const launchJoin = () => {
-    if (joinCode.trim().length < 3) {
+  /**
+   * Resolves a typed room code to a host relay. A saved host is trusted when
+   * it has no rooms yet (the host has not opened the stage); otherwise the
+   * code must actually exist on one of the relays we can see.
+   */
+  const resolveJoinRelay = async (code: string): Promise<string> => {
+    const known = joinRelayUrl.trim();
+    if (known && !(nativeApp && isLoopbackRelay(known))) {
+      try {
+        const knownRooms = await queryRelayRooms(known);
+        if (knownRooms.length === 0 || knownRooms.some((room) => room.code === code)) {
+          return known;
+        }
+      } catch {
+        // Saved host is down; discover another one below.
+      }
+    }
+
+    const listed = rooms.find((room) => room.code === code);
+    if (listed) {
+      setJoinRelayUrl(listed.relayUrl);
+      return listed.relayUrl;
+    }
+
+    setDiscovering(true);
+    try {
+      const candidates: string[] = [];
+      if (known && !(nativeApp && isLoopbackRelay(known))) candidates.push(known);
+      if (nativeApp) {
+        candidates.push(...(await discoverNativeRelays()));
+      } else if (pageJoinRelay) {
+        candidates.push(pageJoinRelay);
+      }
+      const relays = [...new Set(candidates)];
+      if (relays.length === 0) return '';
+
+      const settled = await Promise.allSettled(
+        relays.map(async (relay) => ({ relay, rooms: await queryRelayRooms(relay) })),
+      );
+      const answered: Array<{ relay: string; rooms: JoinableRoom[] }> = [];
+      for (const result of settled) {
+        if (result.status === 'fulfilled') answered.push(result.value);
+      }
+
+      const match = answered
+        .flatMap((entry) => entry.rooms)
+        .find((room) => room.code === code);
+      if (match) {
+        setJoinRelayUrl(match.relayUrl);
+        return match.relayUrl;
+      }
+
+      // A single relay with no rooms is probably the host, still on Home.
+      const idle = answered.filter((entry) => entry.rooms.length === 0);
+      if (answered.length === 1 && idle.length === 1) {
+        setJoinRelayUrl(idle[0].relay);
+        return idle[0].relay;
+      }
+      return '';
+    } finally {
+      setDiscovering(false);
+    }
+  };
+
+  const launchJoin = async (override?: { code?: string; relay?: string }) => {
+    if (joining) return;
+    const code = (override?.code ?? joinCode).trim().toUpperCase();
+    if (code.length < 3) {
       setError('Enter the room code shown on the host device.');
       return;
     }
@@ -160,33 +239,41 @@ export function HomeScreen({
       setError('Enter your name so the bandleader can see you.');
       return;
     }
-    if (joinTransport === 'lan') {
-      const value = joinRelayUrl.trim();
-      if (nativeApp && !value) {
-        setError(
-          'Enter the host phone’s Wi-Fi address — it is shown on the host’s Invite screen.',
-        );
-        return;
+
+    setJoining(true);
+    try {
+      let relay = (override?.relay ?? joinRelayUrl).trim();
+      if (joinTransport === 'lan') {
+        if (!relay || (nativeApp && isLoopbackRelay(relay))) {
+          relay = await resolveJoinRelay(code);
+        }
+        if (nativeApp && isLoopbackRelay(relay)) relay = '';
+
+        if (!relay) {
+          setError(
+            `No host answered for room ${code}. Check the code, or ask the host to open the host stage.`,
+          );
+          return;
+        }
+
+        const problem = relayUrlProblem(relay);
+        if (problem) {
+          setError(problem);
+          return;
+        }
+        setJoinRelayUrl(relay);
+        commitSettings({ relayUrl: relay, transport: 'lan' });
       }
-      if (nativeApp && isLoopbackRelay(value)) {
-        setError(
-          'This is this phone’s own relay. Enter the host phone’s Wi-Fi address — it is on the host’s Invite screen.',
-        );
-        return;
-      }
-      const problem = relayUrlProblem(value);
-      if (problem) {
-        setError(problem);
-        return;
-      }
-      commitSettings({ relayUrl: value, transport: 'lan' });
+
+      onJoin({
+        roomCode: code,
+        transport: joinTransport,
+        relayUrl: relay || defaultRelayUrl(),
+        name: joinName.trim(),
+      });
+    } finally {
+      setJoining(false);
     }
-    onJoin({
-      roomCode: joinCode.trim().toUpperCase(),
-      transport: joinTransport,
-      relayUrl: joinRelayUrl.trim() || defaultRelayUrl(),
-      name: joinName.trim(),
-    });
   };
 
   const handleScan = (payload: string) => {
@@ -210,7 +297,14 @@ export function HomeScreen({
     }
   };
 
-  const queryRelayRooms = async (relay: string) => {
+  const newRoomCode = () => {
+    let next = makeRoomCode(4);
+    while (next === roomCode) next = makeRoomCode(4);
+    setRoomCode(next);
+    onSettings({ ...settings, roomCode: next });
+  };
+
+  const queryRelayRooms = async (relay: string): Promise<JoinableRoom[]> => {
     const base = relay.replace(/^ws/, 'http').replace(/\/$/, '');
     const response = await fetch(`${base}/api/rooms`, {
       signal: AbortSignal.timeout(2_500),
@@ -243,7 +337,7 @@ export function HomeScreen({
       }
 
       let answered = '';
-      let found: Array<{ code: string; clients: number; relayUrl: string }> = [];
+      let found: JoinableRoom[] = [];
 
       // Fast path: a saved host usually answers immediately.
       if (relays.length > 0) {
@@ -459,7 +553,7 @@ export function HomeScreen({
                     <button className="icon-button" onClick={copyCode} aria-label="Copy room code">
                       <CopyIcon size={18} />
                     </button>
-                    <button className="text-button" onClick={() => setRoomKey((k) => k + 1)}>
+                    <button className="text-button" onClick={newRoomCode}>
                       New code
                     </button>
                   </div>
@@ -517,6 +611,7 @@ export function HomeScreen({
                           onClick={() => {
                             setJoinCode(room.code);
                             setJoinRelayUrl(room.relayUrl);
+                            void launchJoin({ code: room.code, relay: room.relayUrl });
                           }}
                         >
                           <strong>{room.code}</strong>
@@ -553,8 +648,12 @@ export function HomeScreen({
 
                 {error && <p className="form-error">{error}</p>}
 
-                <button className="primary-button wide" onClick={launchJoin}>
-                  Join the band
+                <button
+                  className="primary-button wide"
+                  onClick={() => void launchJoin()}
+                  disabled={joining}
+                >
+                  {joining ? 'Finding room…' : 'Join the band'}
                   <ChevronIcon size={18} />
                 </button>
                 <p className="console-hint">

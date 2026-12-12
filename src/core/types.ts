@@ -106,6 +106,11 @@ export interface AppSettings {
   hostName: string;
   /** Empty = derive from location (ws://<host>:8787). */
   relayUrl: string;
+  /**
+   * Stable host room code for this band. Empty until the first Home render
+   * generates one; the host's New code button rotates it.
+   */
+  roomCode: string;
   /** Remembers the last chosen room transport when hosting from a setlist. */
   transport: 'local' | 'lan';
   /**

@@ -10,6 +10,7 @@ const SETTINGS_KEY = 'bandpulse:v1:settings';
 export const DEFAULT_SETTINGS: AppSettings = {
   hostName: 'Bandleader',
   relayUrl: '',
+  roomCode: '',
   transport: 'local',
   clientDelayMs: 0,
   volume: 0.9,
@@ -192,6 +193,10 @@ export function loadSettings(): AppSettings {
     return {
       hostName: typeof parsed.hostName === 'string' && parsed.hostName.trim() ? parsed.hostName : 'Bandleader',
       relayUrl: typeof parsed.relayUrl === 'string' ? parsed.relayUrl : '',
+      roomCode:
+        typeof parsed.roomCode === 'string' && /^[A-Z0-9]{3,6}$/.test(parsed.roomCode)
+          ? parsed.roomCode
+          : '',
       transport: parsed.transport === 'lan' ? 'lan' : 'local',
       clientDelayMs:
         typeof parsed.clientDelayMs === 'number' && Number.isFinite(parsed.clientDelayMs)

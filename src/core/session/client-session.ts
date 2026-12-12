@@ -249,8 +249,11 @@ export class ClientSession {
   }
 
   private burstPings(): void {
-    for (let i = 0; i < 4; i += 1) {
-      this.burstTimers.push(setTimeout(() => this.ping(), 40 + i * 120));
+    // The first pong is enough to lock the clock; extra samples arrive while
+    // the host is already sending state. Starting at 0 removes a needless
+    // 40 ms from every join.
+    for (const delay of [0, 35, 90, 170, 280]) {
+      this.burstTimers.push(setTimeout(() => this.ping(), delay));
     }
   }
 
