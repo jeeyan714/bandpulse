@@ -102,7 +102,7 @@ export function BpmReadout({
   const beatProgress = running
     ? Math.min(1, (subdivisionOffset + progress) / Math.max(1, subdivision))
     : 0;
-  const pulse = running ? Math.max(0, 1 - beatProgress * 2.4) : 0;
+  const pulse = running ? Math.max(0, 1 - beatProgress * 1.5) : 0;
   const knob = polar(angleForBpm(shownBpm));
   const ticks = Array.from({ length: 10 }, (_, index) => polar(ARC_START + index * 30, 43));
 
@@ -188,6 +188,14 @@ export function BpmReadout({
       >
         <svg className="bpm-dial-ring" viewBox="0 0 100 100" aria-hidden="true">
           <path className="bpm-dial-track" d={arcPath(ARC_START, ARC_START + ARC_SWEEP)} />
+          <path
+            className="bpm-dial-pulse"
+            d={arcPath(ARC_START, ARC_START + ARC_SWEEP)}
+            style={{
+              opacity: 0.06 + pulse * 0.88,
+              strokeWidth: 2.4 + pulse * 4.6,
+            }}
+          />
           {ticks.map((tick, index) => (
             <circle
               className={`bpm-dial-tick ${index % 3 === 0 ? 'major' : ''}`}
@@ -197,20 +205,7 @@ export function BpmReadout({
               r={index % 3 === 0 ? 0.9 : 0.5}
             />
           ))}
-          <circle
-            className="bpm-dial-knob-halo"
-            cx={knob.x}
-            cy={knob.y}
-            r={5 + pulse * 10}
-            style={{ opacity: 0.18 + pulse * 0.55 }}
-          />
-          <circle
-            className="bpm-dial-knob"
-            cx={knob.x}
-            cy={knob.y}
-            r={4.4}
-            style={{ opacity: running ? 0.7 + pulse * 0.3 : 0.9 }}
-          />
+          <circle className="bpm-dial-knob" cx={knob.x} cy={knob.y} r={4.4} />
         </svg>
         <div className="bpm-dial-inner">
           <div className="bpm-value">

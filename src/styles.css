@@ -9370,3 +9370,329 @@ html[data-theme='light'] .bpm-dial-inner {
 .client-footer {
   background: var(--bg);
 }
+
+/* ============================================================================
+   Native app frame
+   ----------------------------------------------------------------------------
+   The document never scrolls. Each tab keeps its header and bottom dock fixed
+   while only the content area scrolls, like a native app screen.
+   ========================================================================== */
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+.app-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home,
+.editor,
+.settings-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.home-nav,
+.app-header,
+.editor-top {
+  flex: none;
+}
+
+.home-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.editor-mobile-actions,
+.editor-notice {
+  flex: none;
+}
+
+.settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 560px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stage-main {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.has-mini-player .home,
+.has-mini-player .editor,
+.has-mini-player .settings-screen {
+  padding-bottom: 0;
+}
+
+.has-mini-player .home-main,
+.has-mini-player .editor-body,
+.has-mini-player .settings-body {
+  padding-bottom: 96px;
+}
+
+/* The bottom dock is part of the app frame, not an overlay that slides. */
+@media (max-width: 760px) {
+  .bottom-nav {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: auto;
+    flex: none;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .home,
+  .editor,
+  .settings-screen {
+    padding-bottom: 0;
+  }
+
+  .home-nav,
+  .app-header,
+  .stage-top.editor-top {
+    min-height: calc(56px + var(--safe-top));
+    padding: calc(8px + var(--safe-top)) max(16px, var(--safe-right)) 8px
+      max(16px, var(--safe-left));
+    align-items: center;
+  }
+
+  .home-nav .brand-name {
+    font-size: 18px;
+  }
+
+  .app-header h1,
+  .editor-title h1 {
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
+
+  .settings-screen .app-header {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  .settings-body {
+    padding: 6px max(16px, var(--safe-right)) calc(24px + var(--safe-bottom))
+      max(16px, var(--safe-left));
+  }
+
+  .home-main {
+    padding-left: max(16px, var(--safe-left));
+    padding-right: max(16px, var(--safe-right));
+  }
+
+  .editor-main {
+    padding: 12px max(16px, var(--safe-right)) 20px max(16px, var(--safe-left));
+  }
+
+  .practice-heading h1 {
+    font-size: 20px;
+  }
+}
+
+/* ------------------------------------------------------------ settings unity */
+
+.settings-body {
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.settings-card {
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.settings-card-head {
+  gap: 8px;
+  color: var(--muted-2);
+}
+
+.settings-card-head svg {
+  width: 16px;
+  height: 16px;
+}
+
+.settings-card-head h2 {
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.settings-field > span {
+  color: var(--muted-2);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.settings-field input,
+.settings-field select,
+.settings-field .dropdown-trigger {
+  height: 40px;
+  min-height: 40px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.settings-row {
+  min-height: 44px;
+  border-top-color: var(--line-soft);
+}
+
+.settings-row strong {
+  font-size: 13px;
+}
+
+.settings-slider strong {
+  color: var(--muted-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.theme-choices {
+  gap: 8px;
+}
+
+.theme-choice {
+  min-height: 64px;
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.theme-choice.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.accent-choice {
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+.settings-help {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.settings-footnote {
+  color: var(--muted-2);
+  text-align: center;
+}
+
+/* --------------------------------------------------------------- dial pulse */
+
+.bpm-dial-pulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 7px var(--accent-line));
+  transition: opacity 0.06s linear;
+}
+
+.bpm-dial-knob {
+  filter: none;
+}
+
+/* Practice is a tab: it keeps the bottom dock and scrolls only its content. */
+.practice {
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Practice keeps its program switcher in the app bar, not in a second dock. */
+.practice .stage-top-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.practice-mode {
+  flex: 1;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.practice-mode .dropdown-trigger {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input-bg);
+  font-size: 12.5px;
+}
+
+.practice-mode .dropdown-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Native interaction details: no text selection drag on chrome, no zoom drift. */
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* One label system across Home, Settings, the editor and the stage deck. */
+.field > span,
+.field-label,
+.settings-field > span,
+.song-editor-fields label > span {
+  color: var(--muted-2);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}

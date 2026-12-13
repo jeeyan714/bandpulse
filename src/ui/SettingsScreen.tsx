@@ -5,6 +5,7 @@ import {
   ArrowLeftIcon,
   MoonIcon,
   PaletteIcon,
+  PlayIcon,
   SoundIcon,
   SunIcon,
   UsersIcon,
@@ -16,6 +17,7 @@ interface Props {
   audioReady: boolean;
   onEnableAudio: () => Promise<boolean>;
   onExit: () => void;
+  onPractice: () => void;
 }
 
 export function SettingsScreen({
@@ -24,6 +26,7 @@ export function SettingsScreen({
   audioReady,
   onEnableAudio,
   onExit,
+  onPractice,
 }: Props) {
   const update = (patch: Partial<AppSettings>) => onSettings({ ...settings, ...patch });
 
@@ -92,6 +95,10 @@ export function SettingsScreen({
               <strong>{Math.round(settings.volume * 100)}%</strong>
             </div>
           </label>
+
+          <p className="settings-help">
+            Used by the host stage, Practice and this device.
+          </p>
         </section>
 
         <section className="settings-card">
@@ -153,6 +160,20 @@ export function SettingsScreen({
               ))}
             </div>
           </div>
+        </section>
+
+        <section className="settings-card">
+          <div className="settings-card-head">
+            <PlayIcon size={20} />
+            <h2>Practice</h2>
+          </div>
+          <p className="settings-help">
+            Rehearse alone with the same click, tempo dial and setlists.
+          </p>
+          <button className="secondary-button wide" onClick={onPractice}>
+            <PlayIcon size={16} />
+            Open Practice
+          </button>
         </section>
 
         <p className="settings-footnote">BandPulse v{__APP_VERSION__}</p>

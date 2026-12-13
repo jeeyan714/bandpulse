@@ -315,6 +315,7 @@ export function App() {
     : '';
 
   const tabView = view === 'home' || view === 'editor' || view === 'settings';
+  const showBottomNav = tabView || view === 'practice';
   const showMiniPlayer = Boolean(
     hostConfig &&
       hostPlayback &&
@@ -443,6 +444,7 @@ export function App() {
             audioReady={audioReady}
             onEnableAudio={enableAudio}
             onExit={() => setView('home')}
+            onPractice={() => setView('practice')}
           />
         </div>
       )}
@@ -455,10 +457,16 @@ export function App() {
         />
       )}
 
-      {tabView && (
+      {showBottomNav && (
         <BottomNav
           active={
-            (view === 'editor' ? 'setlists' : view === 'settings' ? 'settings' : 'home') as AppTab
+            (view === 'editor'
+              ? 'setlists'
+              : view === 'settings'
+                ? 'settings'
+                : view === 'practice'
+                  ? 'practice'
+                  : 'home') as AppTab
           }
           onChange={(tab) =>
             setView(

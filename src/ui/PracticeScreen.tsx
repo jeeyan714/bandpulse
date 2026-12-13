@@ -271,10 +271,16 @@ export function PracticeScreen({
           <button className="icon-button" onClick={onExit} aria-label="Back to home">
             <ArrowLeftIcon size={20} />
           </button>
-          <div className="practice-heading">
-            <h1>Practice</h1>
-            <span>Local click · this device</span>
-          </div>
+          <Dropdown
+            className="practice-mode"
+            value={mode === 'setlist' ? selectedSetlistId : 'free'}
+            ariaLabel="Practice setlist"
+            onChange={(value) => {
+              if (value === 'free') loadFree();
+              else loadSetlist(value);
+            }}
+            options={modeOptions}
+          />
         </div>
         <div className="stage-top-right">
           {!audioReady && (
@@ -298,23 +304,6 @@ export function PracticeScreen({
           </button>
         </div>
       </header>
-
-      <div className="practice-toolbar">
-        <Dropdown
-          value={mode === 'setlist' ? selectedSetlistId : 'free'}
-          ariaLabel="Practice setlist"
-          onChange={(value) => {
-            if (value === 'free') loadFree();
-            else loadSetlist(value);
-          }}
-          options={modeOptions}
-        />
-        <span className="practice-toolbar-hint">
-          {mode === 'setlist'
-            ? `${selectedSetlist?.name ?? 'Setlist'} · tap Start to practise`
-            : 'Free play · search a song to load its tempo'}
-        </span>
-      </div>
 
       {hostActive && (
         <div className="audio-banner warn">
