@@ -126,7 +126,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.4.1-release.apk`.
+is `BandPulse-1.4.2-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -514,7 +514,7 @@ LAN address, `npm run test:native` served `dist/`, passed the full host/client h
 and answered the new UDP discovery request on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.4.1 version footer rendered, the setlist editor's online song search returned
+the v1.4.2 version footer rendered, the setlist editor's online song search returned
 catalog results with BPM, marked songs already in the set, and fell back to manual add
 when offline, repeat searches for songs already added returned from the local library
 with zero catalog requests, live search produced results while typing without a second
@@ -526,9 +526,11 @@ import preview/confirm added the set and regenerated IDs, the host stage fit one
 at 1440×900, 390×844 and 375×667 with the inline tempo/meter/subdivision/output deck and
 no side panel, the compact setlist editor rendered the merged settings card and five-field
 song cards, the mobile-first stage rendered as one centred column with a draggable
-circular BPM dial, a per-beat pulse light, oversized tempo numerals, full-width beat
-bars and a two-column control deck, the host setlist opened as a bottom sheet, the
-app-style Home and library rendered on desktop and phone, the host persisted its room code across a reload, the
+circular BPM dial, a whole-ring pulse on every beat, oversized tempo numerals, full-width
+beat bars and a two-column control deck, the host setlist opened as a bottom sheet, the
+app-style Home and library rendered on desktop and phone, the app frame kept its header
+and bottom dock fixed while only the content scrolled on Home, Setlists, Settings and
+Practice, Settings used the same cards, labels and tab bar as the rest of the app, the host persisted its room code across a reload, the
 client stage showed the typed/slider Sync offset and
 Auto calibrate controls, the synthetic click-calibration tests recovered late/early/aligned
 offsets and ignored subdivision pips,
@@ -537,7 +539,7 @@ from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 12, R8-minified) built successfully against
+and a signed release APK (versionCode 13, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
