@@ -218,6 +218,8 @@ export function ClientStage({
 
             {song && (
               <>
+                <BeatGrid song={song} clock={clock} />
+
                 <section className="tempo-stage readonly" aria-label="Tempo">
                   <BpmReadout
                     bpm={song.bpm}
@@ -238,7 +240,6 @@ export function ClientStage({
                 )}
 
                 <div className="readout-row">
-                  <BeatGrid song={song} clock={clock} />
                   <div className="readout-meta">
                     {clock.barsLeft !== null && (
                       <span className="readout-chip">{clock.barsLeft} bars left</span>

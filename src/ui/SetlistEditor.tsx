@@ -33,6 +33,21 @@ interface Props {
   onHost: (setlistId: string) => void;
 }
 
+function songSummary(song: Song): string {
+  const subdivision =
+    song.subdivision === 1 ? '¼' : song.subdivision === 2 ? '⅛' : song.subdivision === 3 ? '⅛T' : '1/16';
+  const length = song.lengthBars === null ? 'Open' : `${song.lengthBars} bars`;
+  return [
+    `${song.bpm} BPM`,
+    `${song.timeSignature.numerator}/${song.timeSignature.denominator}`,
+    subdivision,
+    length,
+    song.countInBars ? `${song.countInBars} count-in` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   const [selectedId, setSelectedId] = useState(setlists[0]?.id ?? '');
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
@@ -44,6 +59,8 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [expandedSongId, setExpandedSongId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const searchButtonRef = useRef<HTMLButtonElement | null>(null);
   const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -64,6 +81,12 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   useEffect(() => {
     if (!selected) setSearchOpen(false);
   }, [selected]);
+
+  useEffect(() => {
+    if (expandedSongId && !selected?.songs.some((song) => song.id === expandedSongId)) {
+      setExpandedSongId(null);
+    }
+  }, [expandedSongId, selected]);
 
   const updateSetlist = (id: string, patch: Partial<Setlist>) => {
     onChange(setlists.map((setlist) => (setlist.id === id ? { ...setlist, ...patch } : setlist)));
@@ -95,6 +118,7 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
       subdivision: previous?.subdivision ?? 1,
       countInBars: previous?.countInBars ?? 1,
     });
+    setExpandedSongId(song.id);
     updateSetlist(setlistId, { songs: [...setlist.songs, song] });
   };
 
@@ -348,6 +372,29 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
 
         {selected ? (
           <main className="editor-main">
+            <div className="editor-mobile-setbar">
+              <Dropdown
+                value={selected.id}
+                ariaLabel="Choose setlist"
+                onChange={setSelectedId}
+                options={setlists.map((setlist) => ({
+                  value: setlist.id,
+                  label: `${setlist.name || 'Untitled set'} · ${setlist.songs.length}`,
+                }))}
+              />
+              <button className="icon-button" onClick={addSetlist} aria-label="New setlist">
+                <PlusIcon size={18} />
+              </button>
+              <button
+                className="icon-button"
+                onClick={() => void exportAll()}
+                disabled={setlists.length === 0 || exporting}
+                aria-label="Export all sets"
+              >
+                <DownloadIcon size={18} />
+              </button>
+            </div>
+
             <section className="editor-card set-settings">
               <div className="setlist-head">
                 <label className="field">
@@ -369,6 +416,28 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                   </button>
                 </div>
               </div>
+              <button
+                className="set-settings-toggle"
+                onClick={() => setSettingsOpen((value) => !value)}
+                aria-expanded={settingsOpen}
+              >
+                <span className="set-summary-chip">
+                  {selected.transition.mode === 'auto' ? 'Auto advance' : 'Hold for cue'}
+                </span>
+                <span className="set-summary-chip">{selected.transition.gapSeconds}s gap</span>
+                {selected.transition.countInOnAdvance && (
+                  <span className="set-summary-chip">Count-in on advance</span>
+                )}
+                <span className="set-settings-toggle-label">
+                  {settingsOpen ? 'Hide' : 'Edit'}
+                </span>
+                <ChevronIcon
+                  size={16}
+                  className={settingsOpen ? 'rot-up' : 'rot-down'}
+                />
+              </button>
+              {settingsOpen && (
+                <>
               <div className="transition-grid">
                 <div className="segmented">
                   <button
@@ -425,6 +494,8 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
               <p className="field-help">
                 Auto advance starts after the gap. Open-ended songs always wait for your cue.
               </p>
+                </>
+              )}
             </section>
 
             <div className="song-list-heading">
@@ -449,8 +520,10 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
             </div>
 
             <ol className="song-editor-list">
-              {selected.songs.map((song, index) => (
-                <li className="song-editor-card" key={song.id}>
+              {selected.songs.map((song, index) => {
+                const expanded = expandedSongId === song.id;
+                return (
+                <li className={`song-editor-card ${expanded ? 'expanded' : 'collapsed'}`} key={song.id}>
                   <div className="song-editor-top">
                     <div className="song-editor-index">
                       <GripIcon size={18} />
@@ -475,8 +548,18 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                         placeholder="Artist / notes"
                         aria-label={`Song ${index + 1} artist`}
                       />
+                      {!expanded && <span className="song-editor-summary">{songSummary(song)}</span>}
                     </div>
                     <div className="song-editor-move">
+                      <button
+                        className={`icon-button small song-disclosure ${expanded ? 'open' : ''}`}
+                        onClick={() => setExpandedSongId(expanded ? null : song.id)}
+                        aria-expanded={expanded}
+                        aria-label={expanded ? 'Collapse song details' : 'Edit song details'}
+                        title={expanded ? 'Collapse details' : 'Edit tempo, meter and notes'}
+                      >
+                        <ChevronIcon size={16} />
+                      </button>
                       <button
                         className="icon-button small"
                         onClick={() => moveSong(selected.id, index, -1)}
@@ -503,6 +586,8 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                     </div>
                   </div>
 
+                  {expanded && (
+                    <>
                   <div className="song-editor-fields">
                     <label>
                       <span>BPM</span>
@@ -606,8 +691,11 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
                     }
                     placeholder="Stage note — feel, cue, who counts in…"
                   />
+                    </>
+                  )}
                 </li>
-              ))}
+                );
+              })}
               {selected.songs.length === 0 && (
                 <li className="empty-songs">
                   <MusicIcon size={28} />
@@ -686,7 +774,10 @@ export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
         <SongSearchDialog
           songs={selected.songs}
           previous={selected.songs[selected.songs.length - 1]}
-          onAdd={(song) => updateSetlist(selected.id, { songs: [...selected.songs, song] })}
+          onAdd={(song) => {
+            setExpandedSongId(song.id);
+            updateSetlist(selected.id, { songs: [...selected.songs, song] });
+          }}
           onClose={() => {
             setSearchOpen(false);
             window.setTimeout(() => searchButtonRef.current?.focus(), 0);

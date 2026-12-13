@@ -414,7 +414,7 @@ export function HostStage({
       </header>
 
       {!audioReady && !nativeHost && (
-        <div className="audio-banner">
+        <div className="audio-banner host-audio-banner">
           <SoundIcon size={18} />
           <span>Click audio is blocked by the browser until you enable it.</span>
           <button className="text-button strong" onClick={() => void onEnableAudio()}>
@@ -522,6 +522,8 @@ export function HostStage({
 
           <SongMeta song={song} />
 
+          <BeatGrid song={song} clock={clock} />
+
           <section className="tempo-stage" aria-label="Tempo">
             <div className="nudge-column">
               <button className="nudge" onClick={() => engine.nudgeBpm(-1)} aria-label="Decrease tempo by 1 BPM">
@@ -543,7 +545,6 @@ export function HostStage({
           </section>
 
           <div className="readout-row">
-            <BeatGrid song={song} clock={clock} />
             <div className="readout-meta">
               {clock.barsLeft !== null && <span className="readout-chip">{clock.barsLeft} bars left</span>}
               {nextSong && (
@@ -624,6 +625,39 @@ export function HostStage({
             <kbd>Space</kbd> start / stop · <kbd>←</kbd><kbd>→</kbd> songs · <kbd>T</kbd> tap
           </p>
         </main>
+
+        {!stageMode && setlist && (
+          <aside className="stage-rail" aria-label="Setlist">
+            <div className="stage-rail-head">
+              <span>Setlist</span>
+              <b>{setlist.songs.length} songs</b>
+            </div>
+            <ol>
+              {setlist.songs.map((item, index) => (
+                <li key={item.id} className={index === snapshot.songIndex ? 'active' : ''}>
+                  <button
+                    onClick={() =>
+                      void ensureAudio().then(() => engine.jumpTo(index))
+                    }
+                  >
+                    <b>{String(index + 1).padStart(2, '0')}</b>
+                    <span>
+                      <strong>{item.title}</strong>
+                      <em>
+                        {item.bpm} BPM · {item.timeSignature.numerator}/
+                        {item.timeSignature.denominator}
+                      </em>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button className="stage-rail-find" onClick={() => setShowSearch(true)}>
+              <SearchIcon size={16} />
+              Find a song
+            </button>
+          </aside>
+        )}
       </div>
 
       {showQr && (

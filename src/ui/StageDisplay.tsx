@@ -20,6 +20,17 @@ export function signatureLabel(song: Song | null): string {
   return song ? `${song.timeSignature.numerator}/${song.timeSignature.denominator}` : '—';
 }
 
+export function tempoName(bpm: number): string {
+  if (bpm < 40) return 'Largo';
+  if (bpm < 60) return 'Larghetto';
+  if (bpm < 76) return 'Adagio';
+  if (bpm < 108) return 'Andante';
+  if (bpm < 120) return 'Moderato';
+  if (bpm < 156) return 'Allegro';
+  if (bpm < 176) return 'Vivace';
+  return 'Presto';
+}
+
 export function BpmReadout({
   bpm,
   progress,
@@ -31,19 +42,36 @@ export function BpmReadout({
   running: boolean;
   compact?: boolean;
 }) {
+  const radius = 46;
+  const circumference = 2 * Math.PI * radius;
   return (
-    <div className={`bpm-readout ${compact ? 'compact' : ''}`} aria-label={`${formatBpm(bpm)} beats per minute`}>
-      <div className="bpm-value">
-        <span className="bpm-number">
-          {formatBpm(bpm)}
-          <span className="bpm-unit">BPM</span>
-        </span>
-      </div>
-      <div className="bpm-track" aria-hidden="true">
-        <span
-          className="bpm-track-fill"
-          style={{ transform: `scaleX(${running ? progress : 0})` }}
-        />
+    <div
+      className={`bpm-readout bpm-dial-readout ${compact ? 'compact' : ''}`}
+      aria-label={`${formatBpm(bpm)} beats per minute`}
+    >
+      <div className="bpm-dial-shell">
+        <svg className="bpm-dial-ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="bpm-dial-track" cx="50" cy="50" r={radius} />
+          <circle
+            className="bpm-dial-progress"
+            cx="50"
+            cy="50"
+            r={radius}
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference * (1 - (running ? progress : 0))}
+          />
+        </svg>
+        <span className="bpm-dial-ticks" aria-hidden="true" />
+        <span className="bpm-dial-marker" aria-hidden="true" />
+        <div className="bpm-dial-inner">
+          <div className="bpm-value">
+            <span className="bpm-number">{formatBpm(bpm)}</span>
+          </div>
+          <span className="bpm-dial-label">
+            <span className="bpm-unit">BPM</span>
+            <span className="bpm-tempo-name">{tempoName(bpm)}</span>
+          </span>
+        </div>
       </div>
     </div>
   );

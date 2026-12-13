@@ -21,6 +21,7 @@ import {
   PlayIcon,
   PrevIcon,
   SearchIcon,
+  SoundIcon,
   StopIcon,
   TapIcon,
 } from './icons';
@@ -276,6 +277,16 @@ export function PracticeScreen({
           </div>
         </div>
         <div className="stage-top-right">
+          {!audioReady && (
+            <button
+              className="icon-button"
+              onClick={() => void onEnableAudio()}
+              aria-label="Enable practice audio"
+              title="Enable practice audio"
+            >
+              <SoundIcon size={17} />
+            </button>
+          )}
           <button
             ref={findButtonRef}
             className="ghost-button compact"
@@ -311,15 +322,6 @@ export function PracticeScreen({
         </div>
       )}
 
-      {!audioReady && (
-        <div className="audio-banner client">
-          <span>Tap enable audio to hear your practice click.</span>
-          <button className="primary-button small" onClick={() => void onEnableAudio()}>
-            Enable audio
-          </button>
-        </div>
-      )}
-
       <div className="stage-body">
         <main className="stage-main">
           {song ? (
@@ -340,6 +342,8 @@ export function PracticeScreen({
               </div>
 
               <SongMeta song={song} />
+
+              <BeatGrid song={song} clock={clock} />
 
               <section className="tempo-stage" aria-label="Tempo">
                 <div className="nudge-column">
@@ -382,7 +386,6 @@ export function PracticeScreen({
               </section>
 
               <div className="readout-row">
-                <BeatGrid song={song} clock={clock} />
                 <div className="readout-meta">
                   {clock.barsLeft !== null && (
                     <span className="readout-chip">{clock.barsLeft} bars left</span>
