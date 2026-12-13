@@ -10,15 +10,12 @@ import { discoverNativeRelays, type RelayStatus } from '../native/lan-relay';
 import {
   ChevronIcon,
   CopyIcon,
-  LockIcon,
   MusicIcon,
   PlayIcon,
   PlusIcon,
   QrIcon,
   SettingsIcon,
   SoundIcon,
-  UsersIcon,
-  WifiIcon,
 } from './icons';
 
 export interface HostLaunch {
@@ -463,28 +460,16 @@ export function HomeScreen({
       </header>
 
       <main className="home-main">
-        <section className="hero">
-          <div className="hero-copy">
+        <section className="home-start">
+          <div className="home-intro">
+            <p className="eyebrow">Band metronome</p>
             <h1>
-              Click &amp;
-              <br />
-              setlists<span className="accent">.</span>
+              Ready when you are<span className="accent">.</span>
             </h1>
-            <p className="hero-lede">
+            <p>
               Run the click from one device. Bandmates join with the room code over your
               Wi-Fi or hotspot.
             </p>
-            <ul className="hero-facts">
-              <li>
-                <WifiIcon size={18} /> Works offline
-              </li>
-              <li>
-                <UsersIcon size={18} /> Join by room code
-              </li>
-              <li>
-                <LockIcon size={18} /> Setlists saved locally
-              </li>
-            </ul>
           </div>
 
           <div className="console-panel">

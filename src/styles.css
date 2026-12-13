@@ -8265,3 +8265,1108 @@ html[data-theme='light'] .bpm-dial-inner {
     min-height: 42px;
   }
 }
+
+/* ============================================================================
+   Mobile-first app UI
+   ----------------------------------------------------------------------------
+   One centered stage column on every screen. Fixed spacing scale, consistent
+   44-48px controls and a circular, draggable tempo dial.
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ shell */
+
+.stage-body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  flex: 1;
+  min-height: 0;
+}
+
+.stage-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px max(16px, var(--safe-right)) calc(16px + var(--safe-bottom))
+    max(16px, var(--safe-left));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.stage-main > * {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.stage-top {
+  min-height: calc(56px + var(--safe-top));
+  padding: var(--safe-top) max(12px, var(--safe-right)) 0 max(12px, var(--safe-left));
+  gap: 8px;
+}
+
+.stage-top-left,
+.stage-top-right {
+  gap: 6px;
+}
+
+.stage-top .icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+.stage-top .ghost-button.compact {
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+/* --------------------------------------------------------------- song area */
+
+.song-header {
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.stage-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.stage-kicker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-kicker svg {
+  flex: none;
+  opacity: 0.7;
+}
+
+.stage-kicker:hover {
+  color: var(--text);
+}
+
+.song-header h1 {
+  margin: 4px 0 2px;
+  font-size: clamp(28px, 4.6vw, 34px);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+.song-artist {
+  font-size: 12px;
+}
+
+.song-meta {
+  margin-top: 0;
+  gap: 7px;
+  font-size: 11.5px;
+}
+
+.song-header-side {
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.song-position {
+  font-size: 20px;
+}
+
+.phase-chip {
+  font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- beat row */
+
+.beat-grid {
+  justify-content: stretch;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.beat-cell {
+  flex: 1 1 0;
+  max-width: none;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.beat-cell.downbeat {
+  border-color: var(--line);
+  background: var(--bg-elevated);
+}
+
+.beat-cell.downbeat .beat-dot {
+  background: var(--muted-2);
+  opacity: 0.7;
+}
+
+.beat-cell.active .beat-dot {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------- tempo dial */
+
+.tempo-stage {
+  display: grid;
+  place-items: center;
+  margin: 2px 0 0;
+}
+
+.bpm-dial-readout {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.bpm-dial-shell {
+  position: relative;
+  width: clamp(220px, 66vw, 304px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  box-shadow: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bpm-dial-readout.readonly .bpm-dial-shell {
+  cursor: default;
+}
+
+.bpm-dial-shell:active {
+  cursor: grabbing;
+}
+
+.bpm-dial-shell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+html[data-theme='light'] .bpm-dial-shell {
+  box-shadow: none;
+}
+
+.bpm-dial-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  overflow: visible;
+}
+
+.bpm-dial-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.bpm-dial-tick {
+  fill: var(--muted-2);
+  opacity: 0.3;
+}
+
+.bpm-dial-tick.major {
+  opacity: 0.55;
+}
+
+.bpm-dial-knob {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 5px var(--accent-line));
+  transition: opacity 0.06s linear;
+}
+
+.bpm-dial-knob-halo {
+  fill: var(--accent);
+  transition: opacity 0.06s linear;
+}
+
+.bpm-dial-inner {
+  width: 72%;
+  height: 72%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+
+html[data-theme='light'] .bpm-dial-inner {
+  background: transparent;
+  box-shadow: none;
+}
+
+.bpm-dial-inner .bpm-value {
+  display: block;
+  font-size: inherit;
+  line-height: 0.8;
+  text-shadow: none;
+}
+
+.bpm-dial-inner .bpm-number {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: clamp(72px, 25vw, 124px);
+  font-weight: 500;
+  letter-spacing: -0.065em;
+  line-height: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+
+.bpm-dial-label {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.bpm-dial-label .bpm-unit {
+  position: static;
+  margin: 0;
+  padding: 0;
+  font-size: 8px;
+  letter-spacing: 0.2em;
+}
+
+.bpm-tempo-name {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+/* ------------------------------------------------------------ tempo nudge */
+
+.bpm-nudges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.bpm-nudges button {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bpm-nudges button:hover {
+  border-color: var(--border-hover);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.bpm-nudges button:active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ------------------------------------------------------------ readout row */
+
+.readout-row {
+  justify-content: center;
+  min-height: 14px;
+}
+
+.readout-meta {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.readout-chip,
+.readout-next {
+  overflow: hidden;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.readout-next strong {
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------- transport */
+
+.transport-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.transport-group {
+  display: contents;
+}
+
+.transport-button {
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.transport-button > span:not(.extend-value) {
+  display: none;
+}
+
+.transport-button .extend-value {
+  display: block;
+  font-size: 13px;
+}
+
+.transport-button .tap-flash {
+  display: none;
+}
+
+.transport-primary {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.keyboard-hint {
+  display: none;
+}
+
+/* --------------------------------------------------------------- controls */
+
+.stage-console {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  align-items: start;
+}
+
+.console-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  align-content: start;
+}
+
+.console-field > span {
+  color: var(--muted-2);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.console-field .dropdown {
+  width: 100%;
+}
+
+.console-field input[type='number'],
+.console-field .dropdown-trigger,
+.stage-console .dropdown-trigger {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input-bg);
+  font-size: 13px;
+}
+
+.console-field input[type='number']:focus,
+.stage-console .dropdown-trigger:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.signature-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.signature-inline .dropdown {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.signature-inline .dropdown-trigger {
+  padding: 0 6px;
+}
+
+.signature-inline > span {
+  color: var(--muted-2);
+}
+
+.stage-console .segmented {
+  width: 100%;
+}
+
+.stage-console .segmented button {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 2px;
+  font-size: 11px;
+}
+
+.span-2 {
+  grid-column: 1 / -1;
+}
+
+.console-volume .volume-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+}
+
+.console-volume .volume-inline svg {
+  color: var(--muted-2);
+  flex: none;
+}
+
+.console-volume .volume-inline input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.console-volume .volume-inline b {
+  min-width: 34px;
+  color: var(--muted-2);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.console-transition {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 8px;
+}
+
+.console-transition summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.console-transition summary::-webkit-details-marker {
+  display: none;
+}
+
+.console-transition summary span {
+  color: var(--muted-2);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.console-transition summary em {
+  flex: 1;
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-transition summary svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.console-transition[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.transition-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.transition-body .console-check {
+  grid-column: 1 / -1;
+}
+
+.console-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 11.5px;
+}
+
+/* ----------------------------------------------------------- stage sheet */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 82dvh;
+  overflow-y: auto;
+  padding: 18px max(16px, var(--safe-right)) calc(18px + var(--safe-bottom))
+    max(16px, var(--safe-left));
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--panel);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.4);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sheet-head h2 {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.setlist-sheet-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setlist-sheet-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+
+.setlist-sheet-list button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.setlist-sheet-list li.active button {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.setlist-sheet-list b {
+  width: 22px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.setlist-sheet-list button > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setlist-sheet-list strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setlist-sheet-list em {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-style: normal;
+}
+
+.setlist-sheet-list li.active strong {
+  color: var(--accent);
+}
+
+.setlist-sheet-find {
+  width: 100%;
+  margin-top: 12px;
+}
+
+@media (min-width: 600px) {
+  .sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .sheet {
+    border-bottom: 1px solid var(--line);
+    border-radius: 16px;
+  }
+}
+
+/* ------------------------------------------------------------------- home */
+
+.home-main {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0 max(16px, var(--safe-right)) calc(28px + var(--safe-bottom))
+    max(16px, var(--safe-left));
+}
+
+.home-start {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding-top: 6px;
+}
+
+.home-intro {
+  display: grid;
+  gap: 6px;
+}
+
+.home-intro .eyebrow {
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.home-intro h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 38px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.home-intro h1 .accent {
+  color: var(--accent);
+}
+
+.home-intro p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.home-library {
+  width: 100%;
+  max-width: 960px;
+  margin: 28px auto 0;
+  padding: 0;
+}
+
+.home-library .library-grid {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 760px) {
+  .home-library .library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.console-panel {
+  border-radius: 16px;
+}
+
+.console-body {
+  gap: 14px;
+  padding: 18px;
+}
+
+/* --------------------------------------------------------------- practice */
+
+.practice-toolbar {
+  justify-content: center;
+  padding: 8px max(16px, var(--safe-right)) 8px max(16px, var(--safe-left));
+}
+
+.practice-toolbar .dropdown {
+  flex: 0 1 560px;
+  width: 100%;
+}
+
+.practice-toolbar-hint {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- client */
+
+.client-body {
+  display: block;
+}
+
+.client-body .stage-main {
+  max-width: 560px;
+}
+
+.client-stage .tempo-stage.readonly {
+  justify-items: center;
+}
+
+.client-delay,
+.client-lock {
+  width: 100%;
+}
+
+/* --------------------------------------------------------------- short UI */
+
+@media (max-height: 760px) {
+  .stage-main {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .bpm-dial-shell {
+    width: 210px;
+  }
+
+  .bpm-dial-inner .bpm-number {
+    font-size: 68px;
+  }
+
+  .bpm-nudges button {
+    height: 34px;
+  }
+
+  .stage-console {
+    gap: 8px;
+    padding-top: 8px;
+  }
+}
+
+@media (max-height: 680px) {
+  .stage-main {
+    gap: 6px;
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+
+  .song-artist,
+  .song-meta {
+    display: none;
+  }
+
+  .bpm-dial-shell {
+    width: 184px;
+  }
+
+  .bpm-dial-inner .bpm-number {
+    font-size: 58px;
+  }
+
+  .bpm-dial-label {
+    margin-top: 3px;
+  }
+
+  .bpm-tempo-name {
+    display: none;
+  }
+
+  .bpm-nudges button {
+    height: 32px;
+  }
+
+  .transport-button,
+  .transport-primary {
+    height: 46px;
+  }
+
+  .console-transition {
+    display: none;
+  }
+}
+
+@media (min-width: 700px) {
+  .song-header h1 {
+    font-size: 34px;
+  }
+
+  .stage-kicker {
+    font-size: 10.5px;
+  }
+}
+
+/* Readout stays centred inside the app column at every width. */
+@media (min-width: 681px) {
+  .readout-meta {
+    position: static;
+    right: auto;
+    top: auto;
+    width: auto;
+    max-width: 100%;
+    transform: none;
+  }
+
+  .readout-row .beat-grid {
+    padding-inline: 0;
+  }
+}
+
+/* Tighter mobile rhythm: the whole stage fits a 390x844 phone. */
+.stage-main {
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.song-header {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.song-header-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.song-header-side {
+  flex: none;
+  width: auto;
+  justify-content: flex-end;
+}
+
+.song-header-side .phase-chip {
+  white-space: nowrap;
+}
+
+.bpm-dial-shell {
+  width: clamp(220px, 60vw, 288px);
+}
+
+.bpm-nudges button {
+  height: 36px;
+}
+
+.stage-console {
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.console-field > span {
+  font-size: 8.5px;
+}
+
+.console-field input[type='number'],
+.console-field .dropdown-trigger,
+.stage-console .dropdown-trigger {
+  height: 38px;
+  min-height: 38px;
+}
+
+.stage-console .segmented button {
+  min-height: 38px;
+}
+
+.console-volume .volume-inline {
+  height: 38px;
+}
+
+.transport-button,
+.transport-primary {
+  height: 50px;
+}
+
+@media (max-height: 760px) {
+  .stage-main {
+    gap: 7px;
+    padding-top: 8px;
+  }
+
+  .stage-top {
+    min-height: calc(50px + var(--safe-top));
+  }
+
+  .bpm-dial-shell {
+    width: clamp(200px, 54vw, 220px);
+  }
+
+  .bpm-dial-inner .bpm-number {
+    font-size: 78px;
+  }
+
+  .bpm-nudges button {
+    height: 34px;
+  }
+
+  .practice .stage-top {
+    min-height: calc(50px + var(--safe-top));
+  }
+
+  .practice-toolbar {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .practice-toolbar .dropdown-trigger {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+
+@media (max-height: 680px) {
+  .stage-main {
+    gap: 5px;
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+
+  .stage-top {
+    min-height: calc(46px + var(--safe-top));
+  }
+
+  .song-header h1 {
+    font-size: 26px;
+  }
+
+  .bpm-dial-shell {
+    width: 176px;
+  }
+
+  .bpm-dial-inner .bpm-number {
+    font-size: 62px;
+  }
+
+  .bpm-dial-label {
+    gap: 0;
+    margin-top: 2px;
+  }
+
+  .bpm-nudges button {
+    height: 30px;
+  }
+
+  .transport-button,
+  .transport-primary {
+    height: 44px;
+  }
+
+  .practice .stage-top {
+    min-height: calc(46px + var(--safe-top));
+  }
+
+  .practice-toolbar {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .practice-toolbar .dropdown-trigger {
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .stage-console {
+    gap: 6px;
+    padding-top: 7px;
+  }
+
+  .console-field > span {
+    font-size: 8px;
+  }
+
+  .console-field input[type='number'],
+  .console-field .dropdown-trigger,
+  .stage-console .dropdown-trigger {
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .stage-console .segmented button {
+    min-height: 34px;
+    font-size: 10.5px;
+  }
+
+  .console-volume .volume-inline {
+    height: 34px;
+  }
+}
+
+/* The client keeps the same constrained, scrollable stage column as host/practice. */
+.client-body {
+  display: flex;
+}
+
+.client-footer {
+  background: var(--bg);
+}

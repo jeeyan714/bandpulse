@@ -255,7 +255,7 @@ export function PracticeScreen({
       ? selectedSetlist.songs[snapshot.songIndex + 1]
       : null;
   const modeOptions = [
-    { value: 'free', label: 'Free play' },
+    { value: 'free', label: 'Free practice' },
     ...setlists
       .filter((setlist) => setlist.songs.length > 0)
       .map((setlist) => ({
@@ -328,12 +328,11 @@ export function PracticeScreen({
             <>
               <div className="song-header">
                 <div className="song-header-main">
-                  <p className="kicker">
-                    {mode === 'setlist' && selectedSetlist
-                      ? `Song ${snapshot.songIndex + 1} of ${selectedSetlist.songs.length} · ${selectedSetlist.name}`
-                      : 'Free practice'}
-                  </p>
-                  <h1>{song.title}</h1>
+                  {mode === 'setlist' && selectedSetlist && (
+                    <p className="kicker">
+                      Song {snapshot.songIndex + 1} of {selectedSetlist.songs.length}
+                    </p>
+                  )}                  <h1>{song.title}</h1>
                   {song.artist && <p className="song-artist">{song.artist}</p>}
                 </div>
                 <div className="song-header-side">
@@ -346,57 +345,45 @@ export function PracticeScreen({
               <BeatGrid song={song} clock={clock} />
 
               <section className="tempo-stage" aria-label="Tempo">
-                <div className="nudge-column">
-                  <button
-                    className="nudge"
-                    onClick={() => engine.nudgeBpm(-1)}
-                    aria-label="Decrease tempo by 1 BPM"
-                  >
-                    −1
-                  </button>
-                  <button
-                    className="nudge"
-                    onClick={() => engine.nudgeBpm(-5)}
-                    aria-label="Decrease tempo by 5 BPM"
-                  >
-                    −5
-                  </button>
-                </div>
                 <BpmReadout
                   bpm={song.bpm}
                   progress={clock.progress}
                   running={snapshot.transport === 'playing'}
+                  subdivision={song.subdivision}
+                  subdivisionOffset={clock.subdivisionOffset}
+                  onBpmChange={(value) => engine.setBpm(value)}
                 />
-                <div className="nudge-column">
-                  <button
-                    className="nudge"
-                    onClick={() => engine.nudgeBpm(1)}
-                    aria-label="Increase tempo by 1 BPM"
-                  >
-                    +1
-                  </button>
-                  <button
-                    className="nudge"
-                    onClick={() => engine.nudgeBpm(5)}
-                    aria-label="Increase tempo by 5 BPM"
-                  >
-                    +5
-                  </button>
-                </div>
               </section>
 
-              <div className="readout-row">
-                <div className="readout-meta">
-                  {clock.barsLeft !== null && (
-                    <span className="readout-chip">{clock.barsLeft} bars left</span>
-                  )}
-                  {nextSong && (
-                    <span className="readout-next">
-                      NEXT <strong>{nextSong.title}</strong> {nextSong.bpm}
-                    </span>
-                  )}
-                </div>
+              <div className="bpm-nudges" aria-label="Tempo adjustment">
+                <button onClick={() => engine.nudgeBpm(-5)} aria-label="Decrease tempo by 5 BPM">
+                  −5
+                </button>
+                <button onClick={() => engine.nudgeBpm(-1)} aria-label="Decrease tempo by 1 BPM">
+                  −1
+                </button>
+                <button onClick={() => engine.nudgeBpm(1)} aria-label="Increase tempo by 1 BPM">
+                  +1
+                </button>
+                <button onClick={() => engine.nudgeBpm(5)} aria-label="Increase tempo by 5 BPM">
+                  +5
+                </button>
               </div>
+
+              {(clock.barsLeft !== null || nextSong) && (
+                <div className="readout-row">
+                  <div className="readout-meta">
+                    {clock.barsLeft !== null && (
+                      <span className="readout-chip">{clock.barsLeft} bars left</span>
+                    )}
+                    {nextSong && (
+                      <span className="readout-next">
+                        NEXT <strong>{nextSong.title}</strong> {nextSong.bpm} BPM
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="transport-bar">
                 <div className="transport-group">
@@ -450,24 +437,15 @@ export function PracticeScreen({
 
               <StageControls
                 song={song}
-                setlist={selectedSetlist}
-                songIndex={snapshot.songIndex}
-                transition={snapshot.transition}
                 volume={volume}
                 clickSound={clickSound}
-                hideSetlist
-                onBpm={(value) => engine.setBpm(value)}
                 onCountIn={(bars) => engine.setCountInBars(bars)}
                 onTimeSignature={(numerator, denominator) =>
                   engine.setTimeSignature({ numerator, denominator })
                 }
                 onSubdivision={(value) => engine.setSubdivision(value)}
-                onTransitionMode={(value) => engine.setTransitionMode(value)}
-                onGap={(seconds) => engine.setGapSeconds(seconds)}
-                onCountInOnAdvance={(value) => engine.setCountInOnAdvance(value)}
                 onTone={onClickSound}
                 onVolume={onVolume}
-                onJump={(index) => engine.jumpTo(index)}
               />
             </>
           ) : (

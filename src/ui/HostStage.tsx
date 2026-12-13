@@ -22,6 +22,8 @@ import { isLocalhostUrl } from './qr';
 import { RelayTest } from './RelayTest';
 import {
   ArrowLeftIcon,
+  ChevronIcon,
+  CloseIcon,
   CopyIcon,
   NextIcon,
   PlayIcon,
@@ -110,6 +112,7 @@ export function HostStage({
   const [showQr, setShowQr] = useState(false);
   const [showTest, setShowTest] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showSetlist, setShowSetlist] = useState(false);
   const [toast, setToast] = useState('');
   const [tapPulse, setTapPulse] = useState(0);
   const tapsRef = useRef<number[]>([]);
@@ -236,6 +239,15 @@ export function HostStage({
     setShowSearch(false);
     window.setTimeout(() => searchButtonRef.current?.focus(), 0);
   }, []);
+
+  useEffect(() => {
+    if (!showSetlist) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowSetlist(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showSetlist]);
 
   const copy = useCallback(
     async (text: string, message: string) => {
@@ -474,38 +486,22 @@ export function HostStage({
             </div>
           )}
 
-          {snapshot.phase === 'countin' && (
-            <div className="countin-strip" aria-live="polite">
-              <span className="countin-label">Count in</span>
-              <span className="countin-number" key={clock.countInBeat}>
-                {clock.countInBeat}
-              </span>
-              <span className="countin-tail">
-                {clock.countInBeat <= 1 ? 'downbeat next' : 'beats to downbeat'}
-              </span>
-              <span className="countin-pips" aria-hidden="true">
-                {Array.from({ length: song.timeSignature.numerator }, (_, index) => (
-                  <i
-                    key={index}
-                    className={
-                      index <
-                      ((clock.countInBeat - 1) % song.timeSignature.numerator) + 1
-                        ? 'lit'
-                        : ''
-                    }
-                  />
-                ))}
-              </span>
-            </div>
-          )}
-
           <div className="song-header">
             <div className="song-header-main">
-              <p className="kicker">
-                {snapshot.mode === 'setlist'
-                  ? `Song ${snapshot.songIndex + 1} of ${snapshot.setlistLength} · ${snapshot.setlistName}`
-                  : 'Free play · no setlist'}
-              </p>
+              {setlist ? (
+                <button
+                  className="stage-kicker"
+                  onClick={() => setShowSetlist(true)}
+                  aria-label="Open the setlist"
+                >
+                  <span>
+                    Song {snapshot.songIndex + 1} of {snapshot.setlistLength}
+                  </span>
+                  <ChevronIcon size={13} className="rot-down" />
+                </button>
+              ) : (
+                <p className="kicker">Free play · no setlist</p>
+              )}
               <h1>{song.title}</h1>
               {song.artist && <p className="song-artist">{song.artist}</p>}
             </div>
@@ -525,35 +521,43 @@ export function HostStage({
           <BeatGrid song={song} clock={clock} />
 
           <section className="tempo-stage" aria-label="Tempo">
-            <div className="nudge-column">
-              <button className="nudge" onClick={() => engine.nudgeBpm(-1)} aria-label="Decrease tempo by 1 BPM">
-                −1
-              </button>
-              <button className="nudge" onClick={() => engine.nudgeBpm(-5)} aria-label="Decrease tempo by 5 BPM">
-                −5
-              </button>
-            </div>
-            <BpmReadout bpm={song.bpm} progress={clock.progress} running={isPlaying} />
-            <div className="nudge-column">
-              <button className="nudge" onClick={() => engine.nudgeBpm(1)} aria-label="Increase tempo by 1 BPM">
-                +1
-              </button>
-              <button className="nudge" onClick={() => engine.nudgeBpm(5)} aria-label="Increase tempo by 5 BPM">
-                +5
-              </button>
-            </div>
+            <BpmReadout
+              bpm={song.bpm}
+              progress={clock.progress}
+              running={isPlaying}
+              subdivision={song.subdivision}
+              subdivisionOffset={clock.subdivisionOffset}
+              onBpmChange={(value) => engine.setBpm(value)}
+            />
           </section>
 
-          <div className="readout-row">
-            <div className="readout-meta">
-              {clock.barsLeft !== null && <span className="readout-chip">{clock.barsLeft} bars left</span>}
-              {nextSong && (
-                <span className="readout-next">
-                  NEXT <strong>{nextSong.title}</strong> {nextSong.bpm}
-                </span>
-              )}
-            </div>
+          <div className="bpm-nudges" aria-label="Tempo adjustment">
+            <button onClick={() => engine.nudgeBpm(-5)} aria-label="Decrease tempo by 5 BPM">
+              −5
+            </button>
+            <button onClick={() => engine.nudgeBpm(-1)} aria-label="Decrease tempo by 1 BPM">
+              −1
+            </button>
+            <button onClick={() => engine.nudgeBpm(1)} aria-label="Increase tempo by 1 BPM">
+              +1
+            </button>
+            <button onClick={() => engine.nudgeBpm(5)} aria-label="Increase tempo by 5 BPM">
+              +5
+            </button>
           </div>
+
+          {(clock.barsLeft !== null || nextSong) && (
+            <div className="readout-row">
+              <div className="readout-meta">
+                {clock.barsLeft !== null && <span className="readout-chip">{clock.barsLeft} bars left</span>}
+                {nextSong && (
+                  <span className="readout-next">
+                    NEXT <strong>{nextSong.title}</strong> {nextSong.bpm} BPM
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="transport-bar">
             <div className="transport-group">
@@ -601,23 +605,15 @@ export function HostStage({
           {!stageMode && (
             <StageControls
               song={song}
-              setlist={setlist}
-              songIndex={snapshot.songIndex}
-              transition={snapshot.transition}
               volume={volume}
               clickSound={clickSound}
-              onBpm={(value) => engine.setBpm(value)}
               onCountIn={(bars) => engine.setCountInBars(bars)}
               onTimeSignature={(numerator, denominator) =>
                 engine.setTimeSignature({ numerator, denominator })
               }
               onSubdivision={(value) => engine.setSubdivision(value)}
-              onTransitionMode={(mode) => engine.setTransitionMode(mode)}
-              onGap={(seconds) => engine.setGapSeconds(seconds)}
-              onCountInOnAdvance={(value) => engine.setCountInOnAdvance(value)}
               onTone={onClickSound}
               onVolume={onVolume}
-              onJump={(index) => void ensureAudio().then(() => engine.jumpTo(index))}
             />
           )}
 
@@ -625,20 +621,37 @@ export function HostStage({
             <kbd>Space</kbd> start / stop · <kbd>←</kbd><kbd>→</kbd> songs · <kbd>T</kbd> tap
           </p>
         </main>
+      </div>
 
-        {!stageMode && setlist && (
-          <aside className="stage-rail" aria-label="Setlist">
-            <div className="stage-rail-head">
-              <span>Setlist</span>
-              <b>{setlist.songs.length} songs</b>
-            </div>
-            <ol>
+      {showSetlist && setlist && (
+        <div
+          className="sheet-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setShowSetlist(false);
+          }}
+        >
+          <section className="sheet setlist-sheet" role="dialog" aria-modal="true" aria-label="Setlist">
+            <header className="sheet-head">
+              <div>
+                <p className="eyebrow">Setlist</p>
+                <h2>{setlist.name}</h2>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setShowSetlist(false)}
+                aria-label="Close setlist"
+              >
+                <CloseIcon size={20} />
+              </button>
+            </header>
+            <ol className="setlist-sheet-list">
               {setlist.songs.map((item, index) => (
                 <li key={item.id} className={index === snapshot.songIndex ? 'active' : ''}>
                   <button
-                    onClick={() =>
-                      void ensureAudio().then(() => engine.jumpTo(index))
-                    }
+                    onClick={() => {
+                      setShowSetlist(false);
+                      void ensureAudio().then(() => engine.jumpTo(index));
+                    }}
                   >
                     <b>{String(index + 1).padStart(2, '0')}</b>
                     <span>
@@ -652,13 +665,19 @@ export function HostStage({
                 </li>
               ))}
             </ol>
-            <button className="stage-rail-find" onClick={() => setShowSearch(true)}>
+            <button
+              className="secondary-button wide setlist-sheet-find"
+              onClick={() => {
+                setShowSetlist(false);
+                setShowSearch(true);
+              }}
+            >
               <SearchIcon size={16} />
               Find a song
             </button>
-          </aside>
-        )}
-      </div>
+          </section>
+        </div>
+      )}
 
       {showQr && (
         <div

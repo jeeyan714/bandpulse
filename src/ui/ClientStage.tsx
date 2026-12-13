@@ -226,34 +226,30 @@ export function ClientStage({
                     progress={clock.progress}
                     running={snapshot.transport === 'playing'}
                     compact={false}
+                    subdivision={song.subdivision}
+                    subdivisionOffset={clock.subdivisionOffset}
                   />
                 </section>
 
-                {snapshot.phase === 'countin' && (
-                  <div className="countin-strip" aria-live="polite">
-                    <span className="countin-label">Count in</span>
-                    <span className="countin-number" key={clock.countInBeat}>
-                      {clock.countInBeat}
-                    </span>
-                    <span className="countin-tail">beats to downbeat</span>
+                {(clock.barsLeft !== null ||
+                  snapshot.phase === 'resting' ||
+                  snapshot.phase === 'finished') && (
+                  <div className="readout-row">
+                    <div className="readout-meta">
+                      {clock.barsLeft !== null && (
+                        <span className="readout-chip">{clock.barsLeft} bars left</span>
+                      )}
+                      {snapshot.phase === 'resting' && (
+                        <span className="readout-chip rest">
+                          Next song in {clock.restSeconds ?? 0}s
+                        </span>
+                      )}
+                      {snapshot.phase === 'finished' && (
+                        <span className="readout-chip done">Set complete</span>
+                      )}
+                    </div>
                   </div>
                 )}
-
-                <div className="readout-row">
-                  <div className="readout-meta">
-                    {clock.barsLeft !== null && (
-                      <span className="readout-chip">{clock.barsLeft} bars left</span>
-                    )}
-                    {snapshot.phase === 'resting' && (
-                      <span className="readout-chip rest">
-                        Next song in {clock.restSeconds ?? 0}s
-                      </span>
-                    )}
-                    {snapshot.phase === 'finished' && (
-                      <span className="readout-chip done">Set complete</span>
-                    )}
-                  </div>
-                </div>
 
                 <div className="client-lock">
                   <span className={`sync-state ${state.awaitingSync ? 'waiting' : 'locked'}`}>
