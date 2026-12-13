@@ -7,6 +7,7 @@ import type { ConnectionState } from '../core/sync/protocol';
 import {
   CLICK_SOUND_OPTIONS,
   type ClickSound,
+  type Setlist,
 } from '../core/types';
 import { createClientTransport } from './transports';
 import { useStageClock } from './useStageClock';
@@ -14,6 +15,8 @@ import { BpmReadout, BeatGrid, PhaseChip, SongMeta } from './StageDisplay';
 import { Dropdown } from './Dropdown';
 import {
   ArrowLeftIcon,
+  DownloadIcon,
+  PlayIcon,
   SoundIcon,
   UsersIcon,
   WifiIcon,
@@ -31,6 +34,8 @@ interface Props {
   onVolume: (volume: number) => void;
   delayMs: number;
   onDelayMs: (delayMs: number) => void;
+  onSaveSetlist: (setlist: Setlist) => Setlist;
+  onPracticeSetlist: (setlistId: string) => void;
 }
 
 export function ClientStage({
@@ -45,6 +50,8 @@ export function ClientStage({
   onVolume,
   delayMs,
   onDelayMs,
+  onSaveSetlist,
+  onPracticeSetlist,
 }: Props) {
   const [transport] = useState(() => createClientTransport(config));
   const [session] = useState(() => new ClientSession(transport, player, config.name));
@@ -58,11 +65,17 @@ export function ClientStage({
   const [calibrating, setCalibrating] = useState(false);
   const [calibrationStatus, setCalibrationStatus] = useState('');
   const [calibrationError, setCalibrationError] = useState('');
+  const [savedSetlistId, setSavedSetlistId] = useState<string | null>(null);
+  const [savingSetlist, setSavingSetlist] = useState(false);
 
   useEffect(() => {
     session.start();
     return () => session.stop();
   }, [session]);
+
+  useEffect(() => {
+    setSavedSetlistId(null);
+  }, [state.snapshot?.setlistId]);
 
   useEffect(() => {
     session.setDelayMs(delayMs);
@@ -77,6 +90,17 @@ export function ClientStage({
   const snapshot = state.snapshot;
   const song = snapshot?.song ?? null;
   const connection = state.connection;
+
+  const saveSetlistForPractice = () => {
+    if (!snapshot?.setlist) return;
+    setSavingSetlist(true);
+    try {
+      const saved = onSaveSetlist(snapshot.setlist);
+      setSavedSetlistId(saved.id);
+    } finally {
+      setSavingSetlist(false);
+    }
+  };
 
   const calibrate = async () => {
     if (!snapshot || !audioReady) return;
@@ -307,6 +331,26 @@ export function ClientStage({
       <footer className="client-footer">
         <span>Controls are locked to the host.</span>
         <div className="client-footer-actions">
+          {snapshot?.setlist &&
+            (savedSetlistId ? (
+              <button
+                className="secondary-button client-save-set"
+                onClick={() => onPracticeSetlist(savedSetlistId)}
+                aria-label="Practice the saved host setlist on this device"
+              >
+                <PlayIcon size={15} />
+                Practice set
+              </button>
+            ) : (
+              <button
+                className="secondary-button client-save-set"
+                onClick={saveSetlistForPractice}
+                disabled={savingSetlist}
+              >
+                <DownloadIcon size={15} />
+                {savingSetlist ? 'Saving…' : 'Save set'}
+              </button>
+            ))}
           <div className="footer-tone">
             <span>Tone</span>
             <Dropdown

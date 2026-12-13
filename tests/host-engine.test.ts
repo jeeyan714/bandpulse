@@ -202,3 +202,42 @@ describe('HostEngine transport', () => {
     expect(engine.getSnapshot().song?.timeSignature.numerator).toBe(16);
   });
 });
+
+describe('HostEngine live song search helpers', () => {
+  it('carries the full setlist in the snapshot for client saving', () => {
+    const { engine } = makeEngine();
+    engine.startSetlist('set', 0, { leadMs: 0, countInBars: 0 });
+    const snapshot = engine.getSnapshot();
+    expect(snapshot.setlist?.id).toBe('set');
+    expect(snapshot.setlist?.songs).toHaveLength(2);
+  });
+
+  it('overrides the live title without changing the saved setlist', () => {
+    const { engine } = makeEngine();
+    engine.startSetlist('set', 0, { leadMs: 0, countInBars: 0 });
+    engine.setSongMeta('Billie Jean', 'Michael Jackson');
+    expect(engine.getSnapshot().song?.title).toBe('Billie Jean');
+    expect(engine.getSnapshot().song?.artist).toBe('Michael Jackson');
+    expect(engine.getSnapshot().song?.bpm).toBe(120);
+    expect(engine.getSnapshot().setlist?.songs[0].title).toBe('Song A');
+  });
+
+  it('keeps a searched free-play title when restarting', () => {
+    const { engine } = makeEngine();
+    engine.startFree(
+      {
+        bpm: 117,
+        timeSignature: { numerator: 4, denominator: 4 },
+        subdivision: 1,
+        countInBars: 0,
+        title: 'Billie Jean',
+        artist: 'Michael Jackson',
+      },
+      { leadMs: 0 },
+    );
+    engine.stop();
+    engine.restart();
+    expect(engine.getSnapshot().song?.title).toBe('Billie Jean');
+    expect(engine.getSnapshot().song?.bpm).toBe(117);
+  });
+});

@@ -15,37 +15,31 @@ import {
   SongSearchError,
   type SongSearchErrorReason,
   type SongSearchResult,
-  type SongSearchWarning,
 } from '../core/song-search';
 import { rememberSong, rememberSongFromSong, searchLocalSongs } from '../core/song-library';
 import type { Song } from '../core/types';
-import { CheckIcon, CloseIcon, MusicIcon, PlusIcon, SearchIcon } from './icons';
+import { CheckIcon, CloseIcon, MusicIcon, PlayIcon, PlusIcon, SearchIcon } from './icons';
 
 interface Props {
   songs: Song[];
   previous?: Song;
-  songbpmKey: string;
-  onAdd: (song: Song) => void;
+  onAdd: (song: Song, info: { bpmFound: boolean }) => void;
   onClose: () => void;
+  /** add = save to a setlist; load = apply to the live/practice click. */
+  action?: 'add' | 'load';
+  closeOnAdd?: boolean;
 }
 
-type SearchSource = 'local' | 'songbpm' | 'deezer';
+type SearchSource = 'local' | 'deezer';
 
 const ERROR_TEXT: Record<SongSearchErrorReason, string> = {
   offline:
     'Song search needs an internet connection. Add the typed title as a new song, or try again when you are online.',
   busy: 'The song catalog is busy right now. Try again in a moment.',
   unavailable: 'Could not reach the song catalog. Check your connection and try again.',
-  'invalid-key':
-    'The SongBPM API key was rejected. Add a valid key in Settings, or clear it to use Deezer.',
 };
 
-const WARNING_TEXT: Record<SongSearchWarning, string> = {
-  'songbpm-invalid':
-    'Your SongBPM key was rejected, so these results came from Deezer. Update the key in Settings.',
-  'songbpm-unavailable': 'SongBPM was unavailable, so these results came from Deezer.',
-  'songbpm-empty': 'SongBPM found no match, so these results came from Deezer.',
-};
+const SEARCH_DELAY_MS = 420;
 
 function formatDuration(seconds?: number): string {
   if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return '';
@@ -53,14 +47,20 @@ function formatDuration(seconds?: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }: Props) {
+export function SongSearchDialog({
+  songs,
+  previous,
+  onAdd,
+  onClose,
+  action = 'add',
+  closeOnAdd = false,
+}: Props) {
   const [query, setQuery] = useState('');
   const [searchedQuery, setSearchedQuery] = useState('');
   const [results, setResults] = useState<SongSearchResult[]>([]);
   const [bpms, setBpms] = useState<Record<string, number | null>>({});
   const [bpmFailed, setBpmFailed] = useState<Record<string, boolean>>({});
   const [source, setSource] = useState<SearchSource | null>(null);
-  const [warning, setWarning] = useState<SongSearchWarning | null>(null);
   const [status, setStatus] = useState<'idle' | 'searching' | 'done' | 'error'>('idle');
   const [errorReason, setErrorReason] = useState<SongSearchErrorReason | null>(null);
   const [notice, setNotice] = useState('');
@@ -73,14 +73,18 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
   const requestRef = useRef<AbortController | null>(null);
   const addRequestRef = useRef<AbortController | null>(null);
   const retryRequestRef = useRef<AbortController | null>(null);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchedQueryRef = useRef('');
   const pendingRef = useRef<string | null>(null);
   const aliveRef = useRef(true);
   const bpmIndexRef = useRef(0);
+  const loadMode = action === 'load';
 
   useEffect(() => {
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
       requestRef.current?.abort();
       addRequestRef.current?.abort();
       retryRequestRef.current?.abort();
@@ -151,18 +155,22 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
     void Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
   };
 
-  const runSearch = async (forceOnline = false) => {
-    const cleaned = query.trim().replace(/\s+/g, ' ');
+  const performSearch = async (rawQuery: string, forceOnline = false) => {
+    const cleaned = rawQuery.trim().replace(/\s+/g, ' ');
     if (cleaned.length < 2) return;
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
 
     if (!forceOnline) {
       const local = searchLocalSongs(cleaned);
       if (local.length > 0) {
         requestRef.current?.abort();
+        searchedQueryRef.current = cleaned;
         setSearchedQuery(cleaned);
         setResults(local);
         setSource('local');
-        setWarning(null);
         setStatus('done');
         setErrorReason(null);
         setNotice('');
@@ -174,23 +182,17 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-
+    searchedQueryRef.current = cleaned;
+    setSearchedQuery(cleaned);
     setStatus('searching');
     setErrorReason(null);
-    setWarning(null);
     setNotice('');
-    setSearchedQuery(cleaned);
 
     try {
-      const key = songbpmKey.trim();
-      const outcome = await searchSongs(cleaned, {
-        signal: controller.signal,
-        songbpmKey: key || undefined,
-      });
+      const outcome = await searchSongs(cleaned, { signal: controller.signal });
       if (!aliveRef.current || controller.signal.aborted) return;
       setResults(outcome.results);
       setSource(outcome.source);
-      setWarning(outcome.warning ?? null);
       setStatus('done');
       seedBpms(outcome.results);
       loadBpms(outcome.results, controller.signal);
@@ -202,24 +204,66 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
     }
   };
 
+  // Live search: local matches appear immediately; remote results are
+  // debounced while typing instead of requiring a second search tap.
+  useEffect(() => {
+    const cleaned = query.trim().replace(/\s+/g, ' ');
+    if (cleaned.length < 2) {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+      requestRef.current?.abort();
+      searchedQueryRef.current = '';
+      setSearchedQuery('');
+      setResults([]);
+      setBpms({});
+      setBpmFailed({});
+      setSource(null);
+      setStatus('idle');
+      setErrorReason(null);
+      return;
+    }
+    if (cleaned === searchedQueryRef.current) return;
+
+    requestRef.current?.abort();
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+
+    const local = searchLocalSongs(cleaned);
+    if (local.length > 0) {
+      searchedQueryRef.current = cleaned;
+      setSearchedQuery(cleaned);
+      setResults(local);
+      setSource('local');
+      setStatus('done');
+      setErrorReason(null);
+      seedBpms(local);
+      return;
+    }
+
+    setStatus('searching');
+    setErrorReason(null);
+    searchTimerRef.current = setTimeout(() => {
+      searchTimerRef.current = null;
+      void performSearch(cleaned);
+    }, SEARCH_DELAY_MS);
+
+    return () => {
+      if (searchTimerRef.current) {
+        clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = null;
+      }
+    };
+    // performSearch is intentionally called from the debounce timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void runSearch();
+    void performSearch(query);
   };
 
   const updateQuery = (value: string) => {
     setQuery(value);
     setNotice('');
-    if (value.trim().replace(/\s+/g, ' ') !== searchedQuery) {
-      requestRef.current?.abort();
-      setResults([]);
-      setBpms({});
-      setBpmFailed({});
-      setSource(null);
-      setWarning(null);
-      setStatus('idle');
-      setErrorReason(null);
-    }
   };
 
   const retryBpm = async (result: SongSearchResult) => {
@@ -280,11 +324,17 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
       bpm: song.bpm,
       timeSignature: song.timeSignature,
     });
-    onAdd(song);
+    onAdd(song, { bpmFound: bpm !== null && bpm !== undefined });
     pendingRef.current = null;
     setPendingId(null);
 
-    if (song.bpm) {
+    if (loadMode) {
+      setNotice(
+        bpm
+          ? `Loaded “${result.title}” · ${song.bpm} BPM.`
+          : `Loaded “${result.title}” — no catalog tempo, so it kept the current BPM.`,
+      );
+    } else if (song.bpm) {
       setNotice(`Added “${result.title}”.`);
     } else {
       setNotice(
@@ -293,6 +343,7 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
           : `Added “${result.title}” — no catalog tempo, so it starts at 120 BPM.`,
       );
     }
+    if (closeOnAdd) onClose();
   };
 
   const addNewSong = () => {
@@ -301,15 +352,23 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
 
     const song = createSongFromQuery(cleaned, previous);
     rememberSongFromSong(song);
-    onAdd(song);
-    setNotice(`Added “${cleaned}”. Set the tempo on its card.`);
+    onAdd(song, { bpmFound: false });
+    setNotice(
+      loadMode
+        ? `Using “${cleaned}” · ${song.bpm} BPM.`
+        : `Added “${cleaned}”. Set the tempo on its card.`,
+    );
+    if (closeOnAdd) {
+      onClose();
+      return;
+    }
     setQuery('');
     setSearchedQuery('');
+    searchedQueryRef.current = '';
     setResults([]);
     setBpms({});
     setBpmFailed({});
     setSource(null);
-    setWarning(null);
     setStatus('idle');
     setErrorReason(null);
     inputRef.current?.focus();
@@ -362,8 +421,12 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
       <div className="song-search-panel" ref={panelRef} onKeyDown={trapFocus}>
         <header className="song-search-head">
           <div>
-            <h2 id="song-search-title">Find a song</h2>
-            <p>Search your saved songs first, then SongBPM and Deezer.</p>
+            <h2 id="song-search-title">{loadMode ? 'Find a song' : 'Add a song'}</h2>
+            <p>
+              {loadMode
+                ? 'Search your saved songs or Deezer, then load the tempo into the click.'
+                : 'Search your saved songs or Deezer.'}
+            </p>
           </div>
           <button
             type="button"
@@ -394,9 +457,9 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
           <button
             type="submit"
             className="primary-button"
-            disabled={cleanedQuery.length < 2 || status === 'searching'}
+            disabled={cleanedQuery.length < 2}
           >
-            {status === 'searching' ? 'Searching…' : 'Search'}
+            Search
           </button>
         </form>
 
@@ -412,16 +475,14 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
           </p>
         )}
 
-        {warning && <p className="song-search-warning">{WARNING_TEXT[warning]}</p>}
-
         <div className="song-search-body" aria-busy={status === 'searching'}>
           {status === 'idle' && !cleanedQuery && (
             <div className="song-search-empty">
               <MusicIcon size={26} />
               <p>
                 {online
-                  ? 'Saved songs are searched instantly. New songs come from SongBPM or Deezer.'
-                  : 'Type a title and add it as a new song, or reconnect to search the catalog.'}
+                  ? 'Saved songs are searched instantly. New songs come from Deezer.'
+                  : 'Type a title and add it as a new song, or reconnect to search Deezer.'}
               </p>
             </div>
           )}
@@ -430,14 +491,10 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
             <p className="song-search-hint">Type at least 2 characters to search.</p>
           )}
 
-          {status === 'idle' && cleanedQuery.length >= 2 && online && (
-            <p className="song-search-hint">Press Search to look up “{cleanedQuery}”.</p>
-          )}
-
           {status === 'searching' && results.length === 0 && (
             <div className="song-search-empty" role="status">
               <span className="song-search-spinner" aria-hidden />
-              <p>Searching SongBPM and Deezer…</p>
+              <p>Searching Deezer…</p>
             </div>
           )}
 
@@ -445,7 +502,11 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
             <div className="song-search-empty error" role="alert">
               <p>{errorReason ? ERROR_TEXT[errorReason] : ERROR_TEXT.unavailable}</p>
               {errorReason !== 'offline' && (
-                <button type="button" className="secondary-button" onClick={() => void runSearch(true)}>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void performSearch(cleanedQuery, true)}
+                >
                   Try again
                 </button>
               )}
@@ -453,8 +514,11 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
           )}
 
           {status === 'done' && results.length === 0 && (
-            <div className="song-search-empty">
-              <p>No matches for “{searchedQuery}”.</p>
+            <div className="song-search-empty" role="status">
+              <p>
+                No matches for “{searchedQuery}”. Try a shorter title or artist, or use the
+                title below.
+              </p>
             </div>
           )}
 
@@ -467,18 +531,18 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
           {status === 'done' && results.length > 0 && (
             <div className="song-search-source">
               <span>
-                {source === 'local'
-                  ? 'From your saved library'
-                  : source === 'songbpm'
-                    ? 'Tempos from SongBPM'
-                    : 'Tempos from Deezer'}
+                {source === 'local' ? 'From your saved library' : 'Tempos from Deezer'}
               </span>
               <span className="song-search-source-actions">
-                <em>
+                <em role="status" aria-atomic="true">
                   {results.length} {results.length === 1 ? 'match' : 'matches'}
                 </em>
                 {source === 'local' && (
-                  <button type="button" className="text-button" onClick={() => void runSearch(true)}>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => void performSearch(cleanedQuery, true)}
+                  >
                     Search online
                   </button>
                 )}
@@ -521,19 +585,36 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
                           }`.trim()}
                           title={
                             bpm
-                              ? result.timeSignature
-                                ? `Tempo and meter from ${source === 'songbpm' ? 'SongBPM' : 'the catalog'}`
-                                : 'Tempo from the song catalog'
+                              ? 'Tempo from the song catalog'
                               : bpm === null
                                 ? 'Tempo not available'
                                 : 'Loading tempo'
                           }
                         >
                           {bpm === undefined ? 'BPM …' : bpm === null ? 'BPM —' : `BPM ${bpm}`}
-                          {result.timeSignature ? ` · ${result.timeSignature.numerator}/${result.timeSignature.denominator}` : ''}
+                          {result.timeSignature
+                            ? ` · ${result.timeSignature.numerator}/${result.timeSignature.denominator}`
+                            : ''}
                         </span>
                       )}
-                      {already ? (
+                      {loadMode ? (
+                        <button
+                          type="button"
+                          className="secondary-button song-search-add"
+                          onClick={() => void addResult(result)}
+                          disabled={busy}
+                          aria-label={`Load ${result.title}`}
+                        >
+                          {pendingId === result.id ? (
+                            'Loading…'
+                          ) : (
+                            <>
+                              <PlayIcon size={14} />
+                              Load
+                            </>
+                          )}
+                        </button>
+                      ) : already ? (
                         <div className="song-search-in-set">
                           <span className="song-search-badge">
                             <CheckIcon size={13} />
@@ -577,19 +658,17 @@ export function SongSearchDialog({ songs, previous, songbpmKey, onAdd, onClose }
           {canAddNew && (
             <button type="button" className="song-search-new" onClick={addNewSong}>
               <PlusIcon size={16} />
-              <span>Add “{cleanedQuery}” as a new song</span>
+              <span>
+                {loadMode
+                  ? `Use “${cleanedQuery}” as a new song`
+                  : `Add “${cleanedQuery}” as a new song`}
+              </span>
             </button>
           )}
         </div>
 
         <footer className="song-search-foot">
-          <span>
-            Tempos by{' '}
-            <a href="https://getsongbpm.com" target="_blank" rel="noreferrer">
-              GetSongBPM
-            </a>{' '}
-            and Deezer
-          </span>
+          <span>Tempos and search by Deezer</span>
           <button type="button" className="secondary-button" onClick={onClose}>
             Done
           </button>

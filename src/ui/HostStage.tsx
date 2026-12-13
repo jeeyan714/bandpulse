@@ -4,7 +4,7 @@ import { MetronomeEngine } from '../core/audio/metronome-engine';
 import type { ClickPlayer } from '../core/audio/click-player';
 import { HostEngine } from '../core/host/engine';
 import { HostSession } from '../core/session/host-session';
-import { type ClickSound, type Setlist } from '../core/types';
+import { type ClickSound, type Setlist, type Song } from '../core/types';
 import type { ConnectionState } from '../core/sync/protocol';
 import { countInTicks, tickAt, tickDurationMs, tickTime } from '../core/timing';
 import {
@@ -27,12 +27,14 @@ import {
   PlayIcon,
   PrevIcon,
   QrIcon,
+  SearchIcon,
   SoundIcon,
   StopIcon,
   TapIcon,
   UsersIcon,
   WifiIcon,
 } from './icons';
+import { SongSearchDialog } from './SongSearchDialog';
 
 const hostPerfNow = () => performance.now();
 
@@ -107,10 +109,12 @@ export function HostStage({
   const [stageMode, setStageMode] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showTest, setShowTest] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [toast, setToast] = useState('');
   const [tapPulse, setTapPulse] = useState(0);
   const tapsRef = useRef<number[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     session.start();
@@ -228,6 +232,11 @@ export function HostStage({
     toastTimer.current = setTimeout(() => setToast(''), 1800);
   }, []);
 
+  const closeSearch = useCallback(() => {
+    setShowSearch(false);
+    window.setTimeout(() => searchButtonRef.current?.focus(), 0);
+  }, []);
+
   const copy = useCallback(
     async (text: string, message: string) => {
       try {
@@ -265,6 +274,23 @@ export function HostStage({
     const median = sorted[Math.floor(sorted.length / 2)];
     if (median > 0) engine.setBpm(60000 / median);
   }, [engine]);
+
+  const loadSearchedSong = useCallback(
+    (loaded: Song, info: { bpmFound: boolean }) => {
+      if (snapshot.mode === 'free') engine.setSongMeta(loaded.title, loaded.artist);
+      engine.setBpm(loaded.bpm);
+      engine.setTimeSignature(loaded.timeSignature);
+      engine.setSubdivision(loaded.subdivision);
+      engine.setCountInBars(loaded.countInBars);
+      const tempo = info.bpmFound ? `${loaded.bpm} BPM` : 'no catalog BPM';
+      notify(
+        snapshot.mode === 'free'
+          ? `Loaded ${loaded.title} · ${tempo}`
+          : `Loaded ${tempo} · live only`,
+      );
+    },
+    [engine, notify, snapshot.mode],
+  );
 
   const goNext = useCallback(() => {
     void ensureAudio().then(() => engine.next());
@@ -355,6 +381,16 @@ export function HostStage({
           <StatusPill state={hostState.connection} kind={config.transport} />
         </div>
         <div className="stage-top-right">
+          <button
+            ref={searchButtonRef}
+            className="ghost-button compact find-button"
+            onClick={() => setShowSearch(true)}
+            aria-label="Search and load a song"
+            title="Search a song and load its tempo"
+          >
+            <SearchIcon size={16} />
+            <span className="find-label">Find</span>
+          </button>
           <span className="client-count" title={`${hostState.clients.length} bandmates connected`}>
             <UsersIcon size={16} />
             {hostState.clients.length}
@@ -669,6 +705,17 @@ export function HostStage({
             </div>
           </div>
         </div>
+      )}
+
+      {showSearch && (
+        <SongSearchDialog
+          songs={setlist?.songs ?? []}
+          previous={song ?? undefined}
+          action="load"
+          closeOnAdd
+          onAdd={loadSearchedSong}
+          onClose={closeSearch}
+        />
       )}
 
       {showTest && <RelayTest config={config} onClose={() => setShowTest(false)} />}

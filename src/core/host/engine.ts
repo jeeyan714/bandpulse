@@ -59,6 +59,7 @@ export class HostEngine {
       setlistId: null,
       setlistName: null,
       setlistLength: 0,
+      setlist: null,
       songIndex: -1,
       song: null,
       anchor: null,
@@ -96,12 +97,15 @@ export class HostEngine {
       timeSignature: TimeSignature;
       subdivision: Subdivision;
       countInBars: number;
+      title?: string;
+      artist?: string;
     },
     options: StartOptions = {},
   ): void {
     const song = normaliseSong({
       id: 'free',
-      title: 'Free play',
+      title: input.title?.trim() || 'Free play',
+      artist: input.artist?.trim() || undefined,
       bpm: input.bpm,
       timeSignature: input.timeSignature,
       subdivision: input.subdivision,
@@ -164,6 +168,8 @@ export class HostEngine {
           timeSignature: song.timeSignature,
           subdivision: song.subdivision,
           countInBars: song.countInBars,
+          title: song.title,
+          artist: song.artist,
         },
         { countInBars: song.countInBars },
       );
@@ -201,6 +207,21 @@ export class HostEngine {
       ...song,
       countInBars: Math.round(clamp(countInBars, LIMITS.countInBars.min, LIMITS.countInBars.max)),
     }));
+  }
+
+  /**
+   * Live title/artist override used by on-the-spot song search. It does not
+   * re-anchor the click and never writes back to the saved setlist.
+   */
+  setSongMeta(title: string, artist?: string): void {
+    const current = this.snapshot.song;
+    if (!current) return;
+    const song = normaliseSong({
+      ...current,
+      title: title.trim() || current.title,
+      artist: artist?.trim() || undefined,
+    });
+    this.update((snapshot) => ({ ...snapshot, song, sentAt: this.now() }));
   }
 
   setGapSeconds(seconds: number): void {
@@ -339,6 +360,7 @@ export class HostEngine {
       transport: 'playing',
       phase: preRollTicks > 0 ? 'countin' : 'playing',
       ...context,
+      setlist: context.setlistId ? this.setlists.get(context.setlistId) ?? null : null,
       song: liveSong,
       anchor: { hostTime: startedAt, tick: 0 },
       startedAt,

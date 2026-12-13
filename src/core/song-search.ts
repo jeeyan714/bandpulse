@@ -2,14 +2,11 @@ import { createSong } from './storage';
 import { clamp, LIMITS, type Song, type TimeSignature } from './types';
 
 /**
- * Online song lookup for the setlist editor.
- *
- * GetSongBPM (songbpm.com data) is used first when the user has saved a free
- * API key. Deezer remains the keyless fallback. Results, BPMs and the user's
- * own added songs are cached in localStorage so repeat searches do not touch
- * the network.
+ * Deezer song lookup for the setlist editor, practice mode and the live host
+ * stage. Results, BPMs and the user's own added songs are cached in
+ * localStorage so repeat searches do not touch the network.
  */
-export type SongSearchSource = 'local' | 'songbpm' | 'deezer';
+export type SongSearchSource = 'local' | 'deezer';
 
 export interface SongSearchResult {
   id: string;
@@ -17,14 +14,14 @@ export interface SongSearchResult {
   artist: string;
   album?: string;
   durationSec?: number;
-  /** Known tempo from SongBPM, the local library, or a Deezer detail lookup. */
+  /** Known tempo from the local library or a Deezer detail lookup. */
   bpm?: number | null;
-  /** Known meter from SongBPM or the local library. */
+  /** Known meter from the local library. */
   timeSignature?: TimeSignature;
   source: SongSearchSource;
 }
 
-export type SongSearchErrorReason = 'offline' | 'busy' | 'unavailable' | 'invalid-key';
+export type SongSearchErrorReason = 'offline' | 'busy' | 'unavailable';
 
 export class SongSearchError extends Error {
   readonly reason: SongSearchErrorReason;
@@ -36,20 +33,13 @@ export class SongSearchError extends Error {
   }
 }
 
-export type SongSearchWarning =
-  | 'songbpm-invalid'
-  | 'songbpm-unavailable'
-  | 'songbpm-empty';
-
 export interface SongSearchOutcome {
   results: SongSearchResult[];
-  source: 'songbpm' | 'deezer';
-  warning?: SongSearchWarning;
+  source: 'deezer';
 }
 
 export interface SongSearchOptions {
   signal?: AbortSignal;
-  songbpmKey?: string;
 }
 
 export interface BpmLookup {
@@ -60,7 +50,6 @@ export interface BpmLookup {
 
 const DEEZER_API = 'https://api.deezer.com';
 const DEEZER_PROXY = 'https://proxy.cors.dev/https://api.deezer.com';
-const SONGBPM_API = 'https://api.getsong.co';
 const SEARCH_LIMIT = 8;
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -73,8 +62,7 @@ const BPM_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 interface SearchCacheEntry {
   results: SongSearchResult[];
-  source: 'songbpm' | 'deezer';
-  warning?: SongSearchWarning;
+  source: 'deezer';
   savedAt: number;
 }
 
@@ -124,37 +112,7 @@ export function parseBpm(raw: unknown): number | null {
   return Math.round(clamp(value, LIMITS.bpm.min, LIMITS.bpm.max));
 }
 
-export function parseTimeSignature(raw: unknown): TimeSignature | undefined {
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    const numerator = Math.round(raw);
-    if (numerator < LIMITS.numerator.min || numerator > LIMITS.numerator.max) return undefined;
-    return { numerator, denominator: 4 };
-  }
-  if (typeof raw !== 'string') return undefined;
-  const match = /^\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(raw);
-  if (!match) return undefined;
-  const numerator = Number(match[1]);
-  const denominator = Number(match[2]) === 8 ? 8 : 4;
-  if (numerator < LIMITS.numerator.min || numerator > LIMITS.numerator.max) return undefined;
-  return { numerator, denominator };
-}
-
-function readName(value: unknown, key: 'name' | 'title'): string {
-  if (!value) return '';
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => readName(item, key))
-      .filter(Boolean)
-      .join(', ');
-  }
-  if (typeof value === 'object' && key in value) {
-    const found = (value as Record<string, unknown>)[key];
-    return typeof found === 'string' ? found.trim() : '';
-  }
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-// ------------------------------------------------------------- provider map
+// ------------------------------------------------------------- Deezer map
 
 export function mapDeezerTrack(raw: unknown): SongSearchResult | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -202,56 +160,6 @@ export function mapDeezerSearch(raw: unknown): SongSearchResult[] {
     if (seenIds.has(result.id) || seenSongs.has(key)) continue;
     seenIds.add(result.id);
     seenSongs.add(key);
-    results.push(result);
-    if (results.length >= SEARCH_LIMIT) break;
-  }
-  return results;
-}
-
-export function mapGetSongBpmTrack(raw: unknown): SongSearchResult | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const track = raw as {
-    id?: unknown;
-    title?: unknown;
-    tempo?: unknown;
-    time_sig?: unknown;
-    artist?: unknown;
-    album?: unknown;
-  };
-  const id =
-    typeof track.id === 'number' || typeof track.id === 'string' ? String(track.id) : '';
-  const title = typeof track.title === 'string' ? track.title.trim() : '';
-  if (!id || !title) return null;
-
-  const artist = readName(track.artist, 'name');
-  const album = readName(track.album, 'title');
-  const bpm = parseBpm(track.tempo);
-  const timeSignature = parseTimeSignature(track.time_sig);
-
-  return {
-    id,
-    title,
-    artist,
-    ...(album ? { album } : {}),
-    bpm,
-    ...(timeSignature ? { timeSignature } : {}),
-    source: 'songbpm',
-  };
-}
-
-export function mapGetSongBpmSearch(raw: unknown): SongSearchResult[] {
-  if (!raw || typeof raw !== 'object') return [];
-  const list = (raw as { search?: unknown }).search;
-  if (!Array.isArray(list)) return [];
-
-  const seen = new Set<string>();
-  const results: SongSearchResult[] = [];
-  for (const item of list) {
-    const result = mapGetSongBpmTrack(item);
-    if (!result) continue;
-    const key = songKey(result.title, result.artist);
-    if (seen.has(key)) continue;
-    seen.add(key);
     results.push(result);
     if (results.length >= SEARCH_LIMIT) break;
   }
@@ -345,30 +253,13 @@ function saveBpmCache(cache: Map<string, BpmCacheEntry>): void {
   writeStorage(BPM_CACHE_KEY, entries);
 }
 
-function keyTag(apiKey: string): string {
-  let hash = 0;
-  for (let index = 0; index < apiKey.length; index += 1) {
-    hash = (hash * 31 + apiKey.charCodeAt(index)) | 0;
-  }
-  return Math.abs(hash).toString(36);
+function searchCacheKey(query: string): string {
+  return `deezer:${query.trim().replace(/\s+/g, ' ').toLowerCase()}`;
 }
 
-function searchCacheKey(query: string, songbpmKey?: string): string {
-  const provider = songbpmKey ? `songbpm:${keyTag(songbpmKey)}` : 'deezer';
-  return `${provider}:${query.trim().replace(/\s+/g, ' ').toLowerCase()}`;
-}
-
-function cacheSearch(
-  key: string,
-  outcome: SongSearchOutcome,
-): void {
+function cacheSearch(key: string, results: SongSearchResult[]): void {
   const cache = getSearchCache();
-  cache.set(key, {
-    results: outcome.results,
-    source: outcome.source,
-    warning: outcome.warning,
-    savedAt: Date.now(),
-  });
+  cache.set(key, { results, source: 'deezer', savedAt: Date.now() });
   while (cache.size > SEARCH_CACHE_LIMIT) {
     const oldest = cache.keys().next().value;
     if (oldest === undefined) break;
@@ -381,7 +272,7 @@ function cachedSearch(key: string): SongSearchOutcome | null {
   const cache = getSearchCache();
   const entry = cache.get(key);
   if (!entry) return null;
-  return { results: entry.results, source: entry.source, warning: entry.warning };
+  return { results: entry.results, source: 'deezer' };
 }
 
 // --------------------------------------------------------------- transport
@@ -475,13 +366,29 @@ async function deezerRequest(path: string, signal?: AbortSignal): Promise<unknow
   }
 }
 
-async function searchDeezer(query: string, signal?: AbortSignal): Promise<SongSearchResult[]> {
+export async function searchSongs(
+  query: string,
+  options: SongSearchOptions = {},
+): Promise<SongSearchOutcome> {
+  const cleaned = query.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (cleaned.length < 2) return { results: [], source: 'deezer' };
+
+  const key = searchCacheKey(cleaned);
+  const cached = cachedSearch(key);
+  if (cached) return cached;
+
+  if (!isOnline()) {
+    throw new SongSearchError('offline', 'Song search needs an internet connection.');
+  }
+
   try {
     const payload = await deezerRequest(
-      `/search/track?q=${encodeURIComponent(query)}&limit=${SEARCH_LIMIT}`,
-      signal,
+      `/search/track?q=${encodeURIComponent(cleaned)}&limit=${SEARCH_LIMIT}`,
+      options.signal,
     );
-    return mapDeezerSearch(payload);
+    const results = mapDeezerSearch(payload);
+    cacheSearch(key, results);
+    return { results, source: 'deezer' };
   } catch (error) {
     if (isAbortError(error)) throw error;
     if (error instanceof CatalogHttpError && error.status === 429) {
@@ -491,96 +398,10 @@ async function searchDeezer(query: string, signal?: AbortSignal): Promise<SongSe
   }
 }
 
-async function searchGetSongBpm(
-  query: string,
-  apiKey: string,
-  signal?: AbortSignal,
-): Promise<SongSearchResult[]> {
-  try {
-    const payload = await requestJson(
-      `${SONGBPM_API}/search/?api_key=${encodeURIComponent(apiKey)}&type=song&lookup=${encodeURIComponent(query)}&limit=${SEARCH_LIMIT}`,
-      signal,
-    );
-    return mapGetSongBpmSearch(payload);
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    if (error instanceof CatalogHttpError && (error.status === 401 || error.status === 403)) {
-      throw new SongSearchError('invalid-key', 'The SongBPM API key is invalid or inactive.');
-    }
-    if (error instanceof CatalogHttpError && error.status === 429) {
-      throw new SongSearchError('busy', 'SongBPM is busy right now.');
-    }
-    throw new SongSearchError('unavailable', 'Could not reach SongBPM.');
-  }
-}
-
-export async function searchSongs(
-  query: string,
-  options: SongSearchOptions = {},
-): Promise<SongSearchOutcome> {
-  const cleaned = query.trim().replace(/\s+/g, ' ').slice(0, 80);
-  if (cleaned.length < 2) return { results: [], source: 'deezer' };
-
-  const key = searchCacheKey(cleaned, options.songbpmKey);
-  const cached = cachedSearch(key);
-  if (cached) return cached;
-
-  if (!isOnline()) {
-    throw new SongSearchError('offline', 'Song search needs an internet connection.');
-  }
-
-  if (options.songbpmKey) {
-    try {
-      const results = await searchGetSongBpm(cleaned, options.songbpmKey, options.signal);
-      if (results.length > 0) {
-        const outcome: SongSearchOutcome = { results, source: 'songbpm' };
-        cacheSearch(key, outcome);
-        return outcome;
-      }
-      const fallback = await searchDeezer(cleaned, options.signal);
-      const outcome: SongSearchOutcome = {
-        results: fallback,
-        source: 'deezer',
-        warning: 'songbpm-empty',
-      };
-      cacheSearch(key, outcome);
-      return outcome;
-    } catch (error) {
-      if (isAbortError(error)) throw error;
-      const warning: SongSearchWarning =
-        error instanceof SongSearchError && error.reason === 'invalid-key'
-          ? 'songbpm-invalid'
-          : 'songbpm-unavailable';
-      try {
-        const fallback = await searchDeezer(cleaned, options.signal);
-        const outcome: SongSearchOutcome = { results: fallback, source: 'deezer', warning };
-        cacheSearch(key, outcome);
-        return outcome;
-      } catch (fallbackError) {
-        if (isAbortError(fallbackError)) throw fallbackError;
-        if (warning === 'songbpm-invalid') {
-          throw new SongSearchError(
-            'invalid-key',
-            'The SongBPM API key is invalid, and Deezer is unavailable.',
-          );
-        }
-        throw fallbackError instanceof SongSearchError
-          ? fallbackError
-          : new SongSearchError('unavailable', 'Could not reach a song catalog.');
-      }
-    }
-  }
-
-  const results = await searchDeezer(cleaned, options.signal);
-  const outcome: SongSearchOutcome = { results, source: 'deezer' };
-  cacheSearch(key, outcome);
-  return outcome;
-}
-
 /**
- * Resolves a Deezer track's tempo. SongBPM/local results already carry BPM and
- * do not call this. Missing BPM is a normal result; a failed request is flagged
- * so the dialog can offer a retry.
+ * Resolves a Deezer track's tempo. Local results already carry BPM and do not
+ * call this. Missing BPM is a normal result; a failed request is flagged so
+ * the dialog can offer a retry.
  */
 export async function lookupBpm(
   trackId: string,

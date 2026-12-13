@@ -28,13 +28,12 @@ import {
 
 interface Props {
   setlists: Setlist[];
-  songbpmKey: string;
   onChange: (setlists: Setlist[]) => void;
   onExit: () => void;
   onHost: (setlistId: string) => void;
 }
 
-export function SetlistEditor({ setlists, songbpmKey, onChange, onExit, onHost }: Props) {
+export function SetlistEditor({ setlists, onChange, onExit, onHost }: Props) {
   const [selectedId, setSelectedId] = useState(setlists[0]?.id ?? '');
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(
     null,
@@ -687,7 +686,6 @@ export function SetlistEditor({ setlists, songbpmKey, onChange, onExit, onHost }
         <SongSearchDialog
           songs={selected.songs}
           previous={selected.songs[selected.songs.length - 1]}
-          songbpmKey={songbpmKey}
           onAdd={(song) => updateSetlist(selected.id, { songs: [...selected.songs, song] })}
           onClose={() => {
             setSearchOpen(false);

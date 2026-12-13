@@ -12,6 +12,7 @@ import {
   CopyIcon,
   LockIcon,
   MusicIcon,
+  PlayIcon,
   PlusIcon,
   QrIcon,
   SettingsIcon,
@@ -55,6 +56,7 @@ interface Props {
   onHost: (launch: HostLaunch) => void;
   onJoin: (launch: JoinLaunch) => void;
   onEditSetlists: () => void;
+  onPractice: () => void;
   onOpenSettings: () => void;
   onHostSetlist: (setlistId: string) => void;
 }
@@ -73,6 +75,7 @@ export function HomeScreen({
   onHost,
   onJoin,
   onEditSetlists,
+  onPractice,
   onOpenSettings,
   onHostSetlist,
 }: Props) {
@@ -436,6 +439,10 @@ export function HomeScreen({
           <button className="ghost-button nav-setlists" onClick={onEditSetlists}>
             <MusicIcon size={18} />
             Setlists
+          </button>
+          <button className="ghost-button nav-practice" onClick={onPractice}>
+            <PlayIcon size={18} />
+            Practice
           </button>
           <button
             className="icon-button nav-settings"

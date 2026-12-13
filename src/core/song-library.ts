@@ -8,7 +8,7 @@ import type { Setlist, Song } from './types';
 /**
  * Songs the user has already seen or added, persisted locally. The song search
  * checks this library first, so a repeat search for a song that is already in
- * a setlist never calls SongBPM or Deezer.
+ * a setlist never calls Deezer.
  */
 interface LibraryEntry extends SongSearchResult {
   savedAt: number;

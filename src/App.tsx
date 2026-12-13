@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { ClickPlayer } from './core/audio/click-player';
+import { prepareImportedSetlists } from './core/setlist-file';
 import { rememberSongsFromSetlists } from './core/song-library';
 import { makeRoomCode } from './core/sync/protocol';
 import {
@@ -15,6 +16,7 @@ import { BottomNav, type AppTab } from './ui/BottomNav';
 import { HomeScreen, type HostLaunch, type JoinLaunch } from './ui/HomeScreen';
 import { HostStage } from './ui/HostStage';
 import { ClientStage } from './ui/ClientStage';
+import { PracticeScreen } from './ui/PracticeScreen';
 import { SetlistEditor } from './ui/SetlistEditor';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { MiniPlayer } from './ui/MiniPlayer';
@@ -29,7 +31,7 @@ import {
 } from './native/lan-relay';
 import { requestNotificationPermission } from './native/permissions';
 
-type View = 'home' | 'host' | 'client' | 'editor' | 'settings';
+type View = 'home' | 'host' | 'client' | 'editor' | 'practice' | 'settings';
 
 export interface SessionConfig {
   roomCode: string;
@@ -62,6 +64,7 @@ export function App() {
   const [lanOrigin, setLanOrigin] = useState('');
   const [nativeRelay, setNativeRelay] = useState<RelayStatus | null>(null);
   const [joinConfig, setJoinConfig] = useState<SessionConfig | null>(null);
+  const [practiceSetlistId, setPracticeSetlistId] = useState<string | null>(null);
   const [audioReady, setAudioReady] = useState(false);
   const handleHostPlayback = useCallback(
     (summary: HostPlaybackSummary) => setHostPlayback(summary),
@@ -90,7 +93,7 @@ export function App() {
   }, [settings, player]);
 
   // Keep the local song library warm so songs already in any setlist are
-  // searchable without touching SongBPM or Deezer.
+  // searchable without touching Deezer.
   useEffect(() => {
     rememberSongsFromSetlists(setlists);
   }, [setlists]);
@@ -181,6 +184,21 @@ export function App() {
     setSetlists(next);
     saveSetlists(next);
   }, []);
+
+  const saveHostSetlist = useCallback(
+    (hostSetlist: Setlist): Setlist => {
+      const [imported] = prepareImportedSetlists([hostSetlist], setlists);
+      if (!imported) return hostSetlist;
+      updateSetlists([...setlists, imported]);
+      return imported;
+    },
+    [setlists, updateSetlists],
+  );
+
+  const openPractice = (setlistId: string | null = null) => {
+    setPracticeSetlistId(setlistId);
+    setView('practice');
+  };
 
   const launchHost = (launch: HostLaunch) => {
     const roomCode = launch.roomCode || settings.roomCode || makeRoomCode(4);
@@ -298,7 +316,11 @@ export function App() {
 
   const tabView = view === 'home' || view === 'editor' || view === 'settings';
   const showMiniPlayer = Boolean(
-    hostConfig && hostPlayback && view !== 'host' && view !== 'client',
+    hostConfig &&
+      hostPlayback &&
+      view !== 'host' &&
+      view !== 'client' &&
+      view !== 'practice',
   );
 
   return (
@@ -319,6 +341,7 @@ export function App() {
           onHost={launchHost}
           onJoin={launchJoin}
           onEditSetlists={() => setView('editor')}
+          onPractice={() => setView('practice')}
           onOpenSettings={() => setView('settings')}
           onHostSetlist={(setlistId) =>
             launchHost({
@@ -371,6 +394,25 @@ export function App() {
               clientDelayMs: Math.max(-400, Math.min(400, Math.round(clientDelayMs))),
             }))
           }
+          onSaveSetlist={saveHostSetlist}
+          onPracticeSetlist={(setlistId) => openPractice(setlistId)}
+        />
+      )}
+
+      {view === 'practice' && (
+        <PracticeScreen
+          setlists={setlists}
+          initialSetlistId={practiceSetlistId}
+          player={player}
+          audioReady={audioReady}
+          onEnableAudio={enableAudio}
+          onExit={() => setView('home')}
+          volume={settings.volume}
+          onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
+          clickSound={settings.clickSound}
+          onClickSound={(clickSound) => setSettings((current) => ({ ...current, clickSound }))}
+          hostActive={Boolean(hostConfig)}
+          onSetlistChange={setPracticeSetlistId}
         />
       )}
 
@@ -378,7 +420,6 @@ export function App() {
         <div className="tab-panel" hidden={view !== 'editor'}>
           <SetlistEditor
             setlists={setlists}
-            songbpmKey={settings.songbpmKey}
             onChange={updateSetlists}
             onExit={() => setView('home')}
             onHost={(setlistId) => {
@@ -416,9 +457,19 @@ export function App() {
 
       {tabView && (
         <BottomNav
-          active={(view === 'editor' ? 'setlists' : view === 'settings' ? 'settings' : 'home') as AppTab}
+          active={
+            (view === 'editor' ? 'setlists' : view === 'settings' ? 'settings' : 'home') as AppTab
+          }
           onChange={(tab) =>
-            setView(tab === 'home' ? 'home' : tab === 'setlists' ? 'editor' : 'settings')
+            setView(
+              tab === 'home'
+                ? 'home'
+                : tab === 'setlists'
+                  ? 'editor'
+                  : tab === 'practice'
+                    ? 'practice'
+                    : 'settings',
+            )
           }
         />
       )}

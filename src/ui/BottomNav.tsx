@@ -1,6 +1,6 @@
-import { HomeIcon, MusicIcon, SettingsIcon } from './icons';
+import { HomeIcon, MusicIcon, PlayIcon, SettingsIcon } from './icons';
 
-export type AppTab = 'home' | 'setlists' | 'settings';
+export type AppTab = 'home' | 'setlists' | 'practice' | 'settings';
 
 interface Props {
   active: AppTab;
@@ -10,6 +10,7 @@ interface Props {
 const TABS: Array<{ id: AppTab; label: string; Icon: typeof HomeIcon }> = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
   { id: 'setlists', label: 'Setlists', Icon: MusicIcon },
+  { id: 'practice', label: 'Practice', Icon: PlayIcon },
   { id: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];
 

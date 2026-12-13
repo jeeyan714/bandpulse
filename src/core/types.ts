@@ -88,6 +88,8 @@ export interface RoomSnapshot {
   setlistId: string | null;
   setlistName: string | null;
   setlistLength: number;
+  /** Full setlist data so a client can save it for solo practice. */
+  setlist?: Setlist | null;
   songIndex: number;
   song: Song | null;
   anchor: Anchor | null;
@@ -118,8 +120,6 @@ export interface AppSettings {
    * for the difference between this device's audio output and the host's.
    */
   clientDelayMs: number;
-  /** Optional free GetSongBPM key; empty falls back to Deezer search. */
-  songbpmKey: string;
   volume: number;
   clickSound: ClickSound;
   theme: ThemeMode;

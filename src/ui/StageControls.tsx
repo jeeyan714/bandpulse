@@ -28,6 +28,7 @@ interface Props {
   onTone: (sound: ClickSound) => void;
   onVolume: (volume: number) => void;
   onJump: (index: number) => void;
+  hideSetlist?: boolean;
 }
 
 /**
@@ -51,6 +52,7 @@ export function StageControls({
   onTone,
   onVolume,
   onJump,
+  hideSetlist = false,
 }: Props) {
   return (
     <section className="stage-console" aria-label="Live controls">
@@ -122,6 +124,7 @@ export function StageControls({
                 <button
                   key={value}
                   className={song.subdivision === value ? 'active' : ''}
+                  aria-pressed={song.subdivision === value}
                   onClick={() => onSubdivision(value)}
                   title={subdivisionLabel(value)}
                 >
@@ -154,7 +157,7 @@ export function StageControls({
         </div>
       </div>
 
-      {setlist && (
+      {!hideSetlist && setlist && (
         <div className="console-group console-set">
           <span className="console-label">Set</span>
           <div className="console-field">
@@ -172,7 +175,7 @@ export function StageControls({
         </div>
       )}
 
-      {setlist && transition && (
+      {!hideSetlist && setlist && transition && (
         <div className="console-group console-transition">
           <span className="console-label">Transition</span>
           <div className="console-row">

@@ -4,16 +4,16 @@ An offline-first, real-time collaborative band metronome with setlists, count-in
 automatic transitions. One device hosts; everyone else locks to the same bar over the
 same **Wi-Fi or hotspot**. No internet, account or cloud is required for playback.
 
-Song search and tempo data are powered by [GetSongBPM](https://getsongbpm.com), with
-[Deezer](https://www.deezer.com) as the keyless fallback. Songs you add are cached on the
-device for instant repeat searches.
+Song search and tempo data use [Deezer](https://www.deezer.com). Songs you add and
+successful searches are cached on the device for instant repeat searches.
 
 The Android host can keep the click running through the screen turning off or the app
 being backgrounded: a foreground service drives a native AudioTrack click, with a
 partial wake lock and a persistent notification.
 
 Stack: **React + TypeScript + Vite**, installable as a PWA and wrapped as a native
-**Capacitor** Android app with a mobile-first tab shell (Home / Setlists / Settings) and
+**Capacitor** Android app with a mobile-first tab shell (Home / Setlists / Practice /
+Settings) and
 safe-area aware app bars. A tiny **Node WebSocket relay** provides the local room
 transport and can also serve the built app over Wi-Fi or a hotspot.
 
@@ -126,7 +126,7 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.2.0-release.apk`.
+is `BandPulse-1.3.0-release.apk`.
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -230,7 +230,7 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   into one static `AudioTrack` buffer and loops it on the audio hardware, so the click
   continues with the screen off and cannot underrun. The Android host uses this engine
   instead of Web Audio; browsers keep the Web Audio scheduler.
-- **Mobile app shell.** Home, Setlists and Settings live behind a safe-area-aware bottom
+- **Mobile app shell.** Home, Setlists, Practice and Settings live behind a safe-area-aware bottom
   tab bar; the marketing hero and desktop chrome are removed on phones. Tab state is kept
   mounted, so visiting Settings or Setlists and returning does not reset the host form.
   The host stage, client stage and editor keep their own app bars with status-bar/cutout
@@ -310,25 +310,30 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   sharing (works with no network). Export all writes a versioned bundle; import shows a
   preview, validates the file, regenerates IDs, renames duplicates, and on Android uses
   the native share/save sheet.
-- Optional online song search in the editor: check your saved song library first, then
-  GetSongBPM (when a free API key is saved in Settings) and Deezer. Results show BPM and
-  meter where available, and songs you add are cached locally so repeat searches never
-  call the network. Offline editing, import/export and LAN sync are unchanged, and the
-  dialog can always fall back to adding the typed title manually.
+- Optional online song search in the editor, host stage and Practice tab: check your
+  saved song library first, then Deezer. Results appear live as you type, show BPM where
+  available, and songs you add are cached locally so repeat searches never call the
+  network. Offline editing, import/export and LAN sync are unchanged, and the dialog can
+  always fall back to adding the typed title manually.
 - Local song library: every song in a saved setlist and every result you add is cached in
   `localStorage` (500 songs). Searching a cached song shows it immediately with its saved
   BPM/meter and makes no network request. Search results and Deezer BPM lookups are also
   cached with a TTL; failed lookups expose a retry instead of pretending the tempo is
   missing.
 
-#### Optional free SongBPM key
+### Practice mode and host-stage search
 
-Song search works keyless through Deezer. For songbpm.com's broader tempo coverage, add a
-free [GetSongBPM API key](https://getsongbpm.com/api) in **Settings → Song search**. The
-key is stored only in this device's local settings and is sent only to `api.getsong.co`.
-GetSongBPM requires a visible backlink; this README and the in-app search dialog link to
-[GetSongBPM](https://getsongbpm.com). If the key is missing, invalid, rate-limited or
-returns nothing, search automatically falls back to Deezer and says so in the dialog.
+- **Practice tab**: a local-only click with free play or any saved setlist, BPM nudges,
+  tap tempo, count-in, meter, subdivision, click tone and volume. It never joins a room
+  and works offline.
+- **Find a song**: search Deezer live as you type and load a result's BPM/meter into the
+  practice click or the live host stage. In free play the title updates too; in a setlist
+  the tempo/meter are live overrides and the saved setlist is unchanged.
+- **Save the host’s set**: a client can save the host’s full setlist to local storage from
+  the client footer, then tap **Practice set** to practise it immediately on that device.
+  Saved sets also appear in the Practice tab selector.
+- Search results are cached locally, so the second search for a song you have already
+  added returns instantly without a Deezer request.
 
 ### Live stage UI
 
@@ -371,7 +376,8 @@ src/
   transport/
     broadcast-transport.ts  Same-device tabs (zero setup demo/tests)
     websocket-transport.ts  LAN relay client with reconnect
-  ui/                    Home, HostStage, ClientStage, SetlistEditor,
+  ui/                    Home, HostStage, ClientStage, PracticeScreen,
+                         SetlistEditor, SongSearchDialog, StageControls,
                          BottomNav, SettingsScreen, RelayTest
   native/
     lan-relay.ts         Capacitor bridge + status for the embedded relay
@@ -496,7 +502,7 @@ npm run host          # build if needed, serve + relay, print LAN QR codes
   reloads from the service worker, hosts a room and checks that a second offline tab can
   join and follow a live BPM edit.
 
-Last verified in this repo: typecheck clean, 79/79 tests, production build OK, relay
+Last verified in this repo: typecheck clean, 80/80 tests, production build OK, relay
 smoke PASS, browser E2E PASS on **both** the same-device channel and the real LAN relay
 (host 128 BPM → client 128 → host +5 → client 133, client badge = 1, LAN RTT ≈ 1 ms),
 light theme rendered, tone switched, QR modal rendered a scannable 480 px code, the join
@@ -508,11 +514,14 @@ LAN address, `npm run test:native` served `dist/`, passed the full host/client h
 and answered the new UDP discovery request on the JVM, mobile 390×844 Home/Settings/Setlists screens rendered with the
 bottom tab shell, safe-area app bars, flat surfaces and the accent chooser, accents
 switched immediately without a theme toggle, the Mechanical tone appeared in the picker,
-the v1.2.0 version footer rendered, the setlist editor's online song search returned
+the v1.3.0 version footer rendered, the setlist editor's online song search returned
 catalog results with BPM, marked songs already in the set, and fell back to manual add
 when offline, repeat searches for songs already added returned from the local library
-with zero catalog requests, an invalid SongBPM key fell back to Deezer with a warning,
-the setlist delete/import confirmations used the in-app modal, export produced a notice,
+with zero catalog requests, live search produced results while typing without a second
+tap in the editor, host stage and Practice tab, the host search loaded a 117 BPM song,
+a client saved the host's setlist and opened Practice with that set loaded, Practice
+fit 390×844 and 375×667 without page scrolling, the setlist delete/import confirmations
+used the in-app modal, export produced a notice,
 import preview/confirm added the set and regenerated IDs, the host stage fit one screen
 at 1440×900, 390×844 and 375×667 with the inline tempo/meter/subdivision/output deck and
 no side panel, the compact setlist editor rendered the merged settings card and five-field
@@ -526,7 +535,7 @@ from it, tab changes reset scroll, the Setlists mobile toolbar no longer touches
 header, Free play is the default host program, the Android host compiled with the static
 one-bar AudioTrack loop, a 390×844 layout audit confirmed aligned section headings and no
 touch targets under 44 px on Home/Settings, the generated launcher/PWA icon was inspected,
-and a signed release APK (versionCode 9, R8-minified) built successfully against
+and a signed release APK (versionCode 10, R8-minified) built successfully against
 compileSdk 37 with `LanRelayPlugin` (including the parallel LAN discovery scan),
 `LanRelayServer`,
 `BackgroundMetronomePlugin` and `MetronomePlaybackService` in the dex, including the
