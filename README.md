@@ -126,7 +126,16 @@ The release build is signed by `android/bandpulse-release.jks` using
 `android/keystore.properties` (both gitignored). **Back those two files up** — losing them
 means you can never update an installed release build. Without `keystore.properties` the
 release task still assembles, but leaves an unsigned APK. The ready-to-sideload artifact
-is `BandPulse-1.4.2-release.apk`.
+is `BandPulse-1.5.0-release.apk` (versionCode 14).
+
+Gradle needs a JDK 21 toolchain for the native filesystem/share plugins even when
+`JAVA_HOME` points at a newer JDK. Point it at an existing 21 install instead of
+downloading one:
+
+```bash
+./gradlew assembleRelease \
+  -Porg.gradle.java.installations.paths="$HOME/.gradle/jdks/eclipse_adoptium-21-amd64-windows.2"
+```
 
 A release key differs from the debug key, so Android refuses to install one over the
 other. Uninstall the old debug app first; that also clears its saved setlists, so export
@@ -552,6 +561,15 @@ plugin loading, the native join-address defaults, the camera permission and scre
 click timing still need an on-device check. The scheduler offset and the acoustic onset
 detector/measurement are unit-tested; the microphone capture and permission prompt still
 need a real-phone check.
+
+**1.5.0 (design release).** The merged `DESIGN.md` rules were applied to the live UI and
+checked in the browser at 390×844 and 1440×900 in both themes: Home (host/join panes),
+Setlists, Settings, Practice, host stage idle/playing, stage mode and the accent chooser.
+`tsc -b`, the 80-test vitest suite and the Vite build all pass, and a signed release APK
+(`versionCode 14`, same certificate as 1.4.2, so it installs as an update) was assembled
+with `assembleRelease` after `cap:sync`. The release build needs the JDK 21 toolchain
+described above. Screenshots in the table near the top of this file predate the palette
+change and have not been refreshed.
 
 ---
 
