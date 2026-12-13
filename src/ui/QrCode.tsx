@@ -19,7 +19,7 @@ export function QrCode({ value, size = 240, label, className }: Props) {
       errorCorrectionLevel: 'M',
       margin: 1,
       width: size * 2,
-      color: { dark: '#05070c', light: '#ffffff' },
+      color: { dark: '#121212', light: '#ffffff' },
     })
       .then((dataUrl) => {
         if (!cancelled) setSrc(dataUrl);

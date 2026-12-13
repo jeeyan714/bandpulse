@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#05070c" />
+    <meta name="theme-color" content="#121212" />
     <meta
       name="description"
       content="Offline-first, real-time collaborative band metronome with setlists, transitions and a LAN live room."
@@ -18,10 +18,11 @@
       try {
         const saved = JSON.parse(localStorage.getItem('bandpulse:v1:settings') || '{}');
         document.documentElement.dataset.theme = saved.theme === 'light' ? 'light' : 'dark';
-        document.documentElement.dataset.accent = typeof saved.accent === 'string' ? saved.accent : 'lime';
+        document.documentElement.dataset.accent =
+          typeof saved.accent === 'string' ? saved.accent : 'green';
       } catch {
         document.documentElement.dataset.theme = 'dark';
-        document.documentElement.dataset.accent = 'lime';
+        document.documentElement.dataset.accent = 'green';
       }
     </script>
     <title>BandPulse — Band metronome</title>

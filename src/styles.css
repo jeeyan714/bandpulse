@@ -1,46 +1,51 @@
 :root {
-  --bg: #0b0b0c;
-  --bg-elevated: #101012;
-  --panel: #121214;
-  --panel-2: #17171a;
-  --line: #242427;
-  --line-soft: #1c1c1f;
-  --text: #ededf0;
-  --muted: #9b9ba3;
-  --muted-2: #6e6e77;
-  --accent: #c8f04b;
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent) 32%, transparent);
-  --amber: #e0a458;
-  --amber-soft: rgba(224, 164, 88, 0.08);
-  --blue: #8aa8d8;
-  --danger: #e5726b;
+  --bg: #121212;
+  --bg-elevated: #181818;
+  --panel: #181818;
+  --panel-2: #1f1f1f;
+  --line: #2a2a2a;
+  --line-soft: #212121;
+  --text: #ffffff;
+  --muted: #b3b3b3;
+  --muted-2: #8f8f8f;
+  --accent: #1ed760;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
+  --amber: #ffa42b;
+  --amber-soft: rgba(255, 164, 43, 0.1);
+  --blue: #539df5;
+  --danger: #f3727f;
   --radius: 8px;
-  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-body: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --on-accent: #12130a;
-  --input-bg: #0e0e10;
-  --scrollbar: #2a2a2e;
-  --hover: #1a1a1d;
-  --border-hover: #34343a;
-  --beat-dot: #3a3a41;
-  --accent-muted-bg: color-mix(in srgb, var(--accent) 8%, var(--bg-elevated));
-  --topbar: #0b0b0c;
-  --side-bg: #0b0b0c;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+  --font-display: 'Segoe UI Variable Display', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Segoe UI Variable Text', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --on-accent: #000000;
+  --input-bg: #1f1f1f;
+  --scrollbar: #3e3e3e;
+  --hover: #1f1f1f;
+  --border-hover: #4d4d4d;
+  --beat-dot: #4d4d4d;
+  --accent-muted-bg: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
+  --topbar: #121212;
+  --side-bg: #121212;
   --card-gradient: var(--panel);
-  --danger-text: #f0968f;
-  --danger-line: rgba(229, 114, 107, 0.3);
-  --danger-soft: rgba(229, 114, 107, 0.07);
-  --warning-text: #e6b27a;
-  --amber-line: rgba(224, 164, 88, 0.3);
-  --blue-line: rgba(138, 168, 216, 0.3);
+  --danger-text: #f3727f;
+  --danger-line: rgba(243, 114, 127, 0.32);
+  --danger-soft: rgba(243, 114, 127, 0.09);
+  --warning-text: #ffa42b;
+  --amber-line: rgba(255, 164, 43, 0.32);
+  --blue-line: rgba(83, 157, 245, 0.32);
   --bpm-glow: transparent;
   --console-gradient: var(--panel);
-  --strip-bg: #101012;
-  --sub-dot-on-accent: rgba(0, 0, 0, 0.4);
+  --strip-bg: #181818;
+  --sub-dot-on-accent: rgba(0, 0, 0, 0.45);
   --beat-glow: none;
   --live-glow: transparent;
-  --blue-soft: rgba(138, 168, 216, 0.08);
+  --blue-soft: rgba(83, 157, 245, 0.1);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -51,80 +56,83 @@
 }
 
 html[data-theme='light'] {
-  --bg: #f6f6f3;
-  --bg-elevated: #fbfbf9;
-  --panel: #ffffff;
-  --panel-2: #f1f1ed;
-  --line: #dfdfd9;
-  --line-soft: #ebebe5;
-  --text: #17171a;
-  --muted: #5f5f66;
-  --muted-2: #8b8b92;
-  --accent: #5f7d13;
-  --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent) 28%, transparent);
-  --amber: #8f5a12;
-  --amber-soft: rgba(143, 90, 18, 0.07);
-  --blue: #34598f;
-  --danger: #b3382f;
+  --bg: #ffffff;
+  --bg-elevated: #f6f6f6;
+  --panel: #f6f6f6;
+  --panel-2: #eeeeee;
+  --line: #e0e0e0;
+  --line-soft: #ececec;
+  --text: #121212;
+  --muted: #5f5f5f;
+  --muted-2: #707070;
+  --accent: #0f7b37;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 30%, transparent);
+  --amber: #8a5200;
+  --amber-soft: rgba(138, 82, 0, 0.08);
+  --blue: #2d5fa8;
+  --danger: #b3261e;
   --on-accent: #ffffff;
-  --input-bg: #ffffff;
-  --scrollbar: #d2d2cb;
-  --hover: #f0f0ec;
-  --border-hover: #c2c2bc;
-  --beat-dot: #c9c9c2;
-  --accent-muted-bg: color-mix(in srgb, var(--accent) 8%, var(--bg-elevated));
-  --topbar: rgba(246, 246, 243, 0.92);
-  --side-bg: #f9f9f6;
+  --input-bg: #f0f0f0;
+  --scrollbar: #c9c9c9;
+  --hover: #f0f0f0;
+  --border-hover: #bdbdbd;
+  --beat-dot: #c9c9c9;
+  --accent-muted-bg: color-mix(in srgb, var(--accent) 10%, var(--bg-elevated));
+  --topbar: #ffffff;
+  --side-bg: #fafafa;
   --card-gradient: var(--panel);
-  --danger-text: #9c2f27;
-  --danger-line: rgba(179, 56, 47, 0.28);
-  --danger-soft: rgba(179, 56, 47, 0.05);
-  --warning-text: #7c4a09;
-  --amber-line: rgba(143, 90, 18, 0.25);
-  --blue-line: rgba(52, 89, 143, 0.22);
+  --danger-text: #b3261e;
+  --danger-line: rgba(179, 38, 30, 0.28);
+  --danger-soft: rgba(179, 38, 30, 0.06);
+  --warning-text: #7a4800;
+  --amber-line: rgba(138, 82, 0, 0.26);
+  --blue-line: rgba(45, 95, 168, 0.24);
   --bpm-glow: transparent;
   --console-gradient: var(--panel);
-  --strip-bg: #f3f3ef;
-  --sub-dot-on-accent: rgba(0, 0, 0, 0.35);
+  --strip-bg: #f6f6f6;
+  --sub-dot-on-accent: rgba(255, 255, 255, 0.5);
   --beat-glow: none;
   --live-glow: transparent;
-  --blue-soft: rgba(52, 89, 143, 0.06);
+  --blue-soft: rgba(45, 95, 168, 0.07);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.14);
   color-scheme: light;
 }
 
-:root[data-accent='lime'] {
-  --accent: #c8f04b;
-  --on-accent: #12130a;
+:root[data-accent='green'] {
+  --accent: #1ed760;
+  --on-accent: #000000;
 }
 
-:root[data-theme='light'][data-accent='lime'] {
-  --accent: #5f7d13;
+:root[data-theme='light'][data-accent='green'] {
+  --accent: #0f7b37;
   --on-accent: #ffffff;
 }
 
 :root[data-accent='amber'] {
-  --accent: #e8b05c;
+  --accent: #ffa42b;
   --on-accent: #1c1206;
 }
 
 :root[data-theme='light'][data-accent='amber'] {
-  --accent: #8f5a12;
+  --accent: #8a5200;
   --on-accent: #ffffff;
 }
 
 :root[data-accent='sky'] {
-  --accent: #8fb4f0;
+  --accent: #7aa7ff;
   --on-accent: #0a1220;
 }
 
 :root[data-theme='light'][data-accent='sky'] {
-  --accent: #34598f;
+  --accent: #2d5fa8;
   --on-accent: #ffffff;
 }
 
 :root[data-accent='violet'] {
-  --accent: #c2a2f5;
+  --accent: #b48cff;
   --on-accent: #160f22;
 }
 
@@ -134,7 +142,7 @@ html[data-theme='light'] {
 }
 
 :root[data-accent='rose'] {
-  --accent: #ef8fa8;
+  --accent: #ff8fa8;
   --on-accent: #220a11;
 }
 
@@ -144,12 +152,12 @@ html[data-theme='light'] {
 }
 
 :root[data-accent='cyan'] {
-  --accent: #6fdcc8;
+  --accent: #5ee0c8;
   --on-accent: #071512;
 }
 
 :root[data-theme='light'][data-accent='cyan'] {
-  --accent: #146b60;
+  --accent: #0f6b60;
   --on-accent: #ffffff;
 }
 
@@ -9696,3 +9704,199 @@ textarea,
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+
+/* ============================================================================
+   Spotify design layer
+   ----------------------------------------------------------------------------
+   Surface language only: pill buttons, circular icon controls, charcoal cards
+   with soft depth. Tokens live at the top of this file. See DESIGN.md.
+   ========================================================================== */
+
+/* ---------------------------------------------------------- pill geometry */
+
+.primary-button,
+.secondary-button,
+.ghost-button,
+.ghost-button.compact,
+.stage-toggle,
+.preset-row button,
+.room-results button,
+.console-presets button,
+.song-search-input,
+.client-count,
+.client-chip,
+.toast {
+  border-radius: var(--radius-pill);
+}
+
+.icon-button,
+.icon-button.small,
+.transport-button {
+  border-radius: var(--radius-round);
+}
+
+.bottom-nav button {
+  border-radius: var(--radius-pill);
+}
+
+/* Segmented controls read as one pill with pill segments, no dividers. */
+.segmented {
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  gap: 2px;
+}
+
+.segmented button {
+  border-right: 0;
+  border-radius: var(--radius-pill);
+}
+
+.segmented button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.segmented button:hover:not(.active) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Role switcher: pill shell instead of a full-width tab strip. */
+.role-tabs {
+  gap: 4px;
+  padding: 6px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+.role-tabs button {
+  border-radius: var(--radius-pill);
+}
+
+.role-tabs button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Presets are chips: tinted when active, never a hard block. */
+.preset-row button.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Beat bar: capsules, not tiles. */
+.beat-cell,
+.beat-cell.downbeat {
+  border-radius: var(--radius-pill);
+}
+
+/* ---------------------------------------------------------------- surfaces */
+
+.setlist-card,
+.settings-card,
+.editor-card,
+.song-editor-card,
+.console-panel,
+.pairing-card,
+.qr-scanner-panel,
+.confirm-card,
+.joining-card,
+.song-search-panel {
+  box-shadow: var(--shadow-md);
+  transition:
+    border-color 200ms ease,
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.setlist-card:hover {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+/* No decorative light bar across the console header. */
+.console-panel::before {
+  display: none;
+}
+
+.pairing-card,
+.confirm-card,
+.joining-card,
+.song-search-panel,
+.qr-scanner-panel {
+  box-shadow: var(--shadow-lg);
+}
+
+.dropdown-menu,
+.sheet {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Inputs: filled surface, ring on focus, no heavy outline. */
+.field input,
+.field select,
+.relay-input,
+.editor input,
+.editor select,
+.editor textarea,
+.side-section input,
+.side-section select {
+  border-color: transparent;
+  background: var(--input-bg);
+}
+
+.field input:hover,
+.field select:hover,
+.relay-input:hover,
+.editor input:hover,
+.editor select:hover {
+  border-color: var(--line);
+}
+
+.field input:focus,
+.field select:focus,
+.relay-input:focus,
+.editor input:focus,
+.editor select:focus,
+.editor textarea:focus,
+.side-section input:focus,
+.side-section select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Transport: round side controls, pill primary. */
+.transport-button {
+  border-radius: var(--radius-round);
+  flex-basis: 52px;
+  width: 52px;
+}
+
+.transport-primary {
+  border-radius: var(--radius-pill);
+}
+
+/* Sliders carry the accent, not a neutral grey. */
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+/* Selected theme card: neutral surface + accent ring, no green wash. */
+.theme-choice.active {
+  border-color: var(--accent-line);
+  background: var(--panel-2);
+}
+
+/* Canvas of the dial keeps its ring; accent stays the only colour. */
+.bpm-dial-shell {
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-round);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setlist-card:hover {
+    transform: none;
+  }
+}
+

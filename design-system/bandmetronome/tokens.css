@@ -1,34 +1,67 @@
-/* Design Tokens - Auto-generated */
-/* Do not edit directly - modify tokens.json instead */
+/* Design Tokens — BandPulse
+   Source of truth: /DESIGN.md  (app implementation: src/styles.css :root)
+   This file mirrors the tokens in the generic --color-* naming for tooling. */
 
-/* === PRIMITIVES === */
 :root {
+  /* Surfaces */
+  --color-background: #121212;
+  --color-surface: #181818;
+  --color-surface-interactive: #1f1f1f;
+  --color-border: #2a2a2a;
+  --color-border-soft: #212121;
+  --color-border-hover: #4d4d4d;
 
+  /* Text */
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #b3b3b3;
+  --color-faint-foreground: #8f8f8f;
+
+  /* Brand + semantic */
+  --color-accent: #1ed760;
+  --color-on-accent: #000000;
+  --color-warning: #ffa42b;
+  --color-info: #539df5;
+  --color-destructive: #f3727f;
+  --color-beat-lamp: #4d4d4d;
+
+  /* Shape */
+  --radius: 8px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  /* Space */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+
+  /* Depth */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  /* Type */
+  --font-heading: 'Segoe UI Variable Display', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Segoe UI Variable Text', 'Inter', 'Segoe UI', system-ui, sans-serif;
 }
 
-/* === SEMANTIC === */
-:root {
-  --color-primary: #0F172A;
-  --color-on-primary: #FFFFFF;
-  --color-secondary: #1E293B;
-  --color-on-secondary: #FFFFFF;
-  --color-accent: #22C55E;
-  --color-on-accent: #0F172A;
-  --color-background: #020617;
-  --color-foreground: #F8FAFC;
-  --color-card: #0E1223;
-  --color-card-foreground: #F8FAFC;
-  --color-muted: #1A1E2F;
-  --color-muted-foreground: #94A3B8;
-  --color-border: #334155;
-  --color-destructive: #EF4444;
-  --color-on-destructive: #000000;
-  --color-ring: #FFFFFF;
-  --font-heading: Inter, sans-serif;
-  --font-body: "Playfair Display", serif;
-}
-
-/* === COMPONENTS === */
-:root {
-
+html[data-theme='light'] {
+  --color-background: #ffffff;
+  --color-surface: #f6f6f6;
+  --color-surface-interactive: #eeeeee;
+  --color-border: #e0e0e0;
+  --color-border-soft: #ececec;
+  --color-border-hover: #bdbdbd;
+  --color-foreground: #121212;
+  --color-muted-foreground: #5f5f5f;
+  --color-faint-foreground: #707070;
+  --color-accent: #0f7b37;
+  --color-on-accent: #ffffff;
+  --color-warning: #8a5200;
+  --color-info: #2d5fa8;
+  --color-destructive: #b3261e;
+  --color-beat-lamp: #c9c9c9;
 }

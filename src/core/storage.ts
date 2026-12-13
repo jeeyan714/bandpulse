@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   volume: 0.9,
   clickSound: 'classic',
   theme: 'dark',
-  accent: 'lime',
+  accent: 'green',
   reducedMotion: false,
 };
 
@@ -214,7 +214,12 @@ export function loadSettings(): AppSettings {
           ? parsed.clickSound
           : 'classic',
       theme: parsed.theme === 'light' ? 'light' : 'dark',
-      accent: ACCENT_IDS.has(parsed.accent as AccentId) ? (parsed.accent as AccentId) : 'lime',
+      accent:
+        (parsed.accent as string) === 'lime'
+          ? 'green'
+          : ACCENT_IDS.has(parsed.accent as AccentId)
+            ? (parsed.accent as AccentId)
+            : 'green',
       reducedMotion: Boolean(parsed.reducedMotion),
     };
   } catch {

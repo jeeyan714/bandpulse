@@ -7,16 +7,16 @@
 export type Subdivision = 1 | 2 | 3 | 4;
 export type TimeSignatureDenominator = 4 | 8;
 export type ThemeMode = 'dark' | 'light';
-export type AccentId = 'lime' | 'amber' | 'sky' | 'violet' | 'rose' | 'cyan';
+export type AccentId = 'green' | 'amber' | 'sky' | 'violet' | 'rose' | 'cyan';
 export type ClickSound = 'classic' | 'mechanical' | 'beep' | 'wood' | 'tick';
 
 export const ACCENT_OPTIONS: Array<{ id: AccentId; label: string; swatch: string }> = [
-  { id: 'lime', label: 'Lime', swatch: '#c2ff45' },
-  { id: 'amber', label: 'Amber', swatch: '#ffb454' },
-  { id: 'sky', label: 'Sky', swatch: '#7da8ff' },
-  { id: 'violet', label: 'Violet', swatch: '#c49bff' },
-  { id: 'rose', label: 'Rose', swatch: '#ff7a9c' },
-  { id: 'cyan', label: 'Cyan', swatch: '#5eead4' },
+  { id: 'green', label: 'Green', swatch: '#1ed760' },
+  { id: 'amber', label: 'Amber', swatch: '#ffa42b' },
+  { id: 'sky', label: 'Sky', swatch: '#7aa7ff' },
+  { id: 'violet', label: 'Violet', swatch: '#b48cff' },
+  { id: 'rose', label: 'Rose', swatch: '#ff8fa8' },
+  { id: 'cyan', label: 'Cyan', swatch: '#5ee0c8' },
 ];
 
 export const CLICK_SOUND_OPTIONS: Array<{ id: ClickSound; label: string }> = [

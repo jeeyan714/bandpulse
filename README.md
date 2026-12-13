@@ -237,12 +237,13 @@ same-device client mirroring; use the LAN URL when multiple phones must stay in 
   insets supplied by the Android shell (or `env(safe-area-inset-*)` on iOS/PWA).
 - **Native-feeling controls.** All pickers are anchored dropdown menus (not the OS
   `<select>` popup), and dark/light is chosen from Settings instead of a sun/moon button.
-- **Quiet instrument UI.** Neutral graphite surfaces, hairline grouping, sentence case,
-  tabular tempo numbers and the system UI font. Lime is a signal colour — live state,
-  active beat, focus — not a fill for primary actions, which are white in dark theme and
-  black in light. Six accents (Lime, Amber, Sky, Violet, Rose, Cyan) each have a matched
-  light/dark text colour; solid panels and 1px borders replace gradients, glows and heavy
-  shadows. The approved reference and before/after captures live in `docs/proposal/`.
+- **Spotify-inspired console UI.** Charcoal surfaces (`#121212` / `#181818` / `#1f1f1f`), one
+  green accent (`#1ed760`) reserved for live state, the active beat, selected controls and
+  focus, pill buttons, circular icon controls and soft depth shadows instead of gradients,
+  glows or heavy borders. Sentence-case titles, uppercase 9–10px micro-labels, tabular tempo
+  numbers and the system UI font. Green is the default accent with five alternates (Amber,
+  Sky, Violet, Rose, Cyan), each with a matched light/dark value. The rules live in
+  [`DESIGN.md`](DESIGN.md); `design-system/bandmetronome/` mirrors the tokens.
 - **Persistent host mini-player.** Leaving the host stage no longer stops the click.
   The host session stays mounted behind a Spotify-style dock at the bottom with the
   current song, BPM, room and a stop control. Going Home, Setlists or Settings keeps the
